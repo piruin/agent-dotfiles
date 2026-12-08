@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="480" viewBox="0 0 1280 480">
+ <defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#101923"/><stop offset="1" stop-color="#0A1018"/></linearGradient>
+  <radialGradient id="halo"><stop stop-color="#284B49" stop-opacity=".45"/><stop offset="1" stop-color="#14212B" stop-opacity="0"/></radialGradient>
+  <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#B9D3DE" opacity=".12"/></pattern>
+  <linearGradient id="card" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#1B2934"/><stop offset="1" stop-color="#111B26"/></linearGradient>
+ </defs>
+ <rect x="1" y="1" width="1278" height="478" rx="20" fill="url(#bg)" stroke="#33434D" stroke-width="2"/>
+ <ellipse cx="980" cy="235" rx="310" ry="220" fill="url(#halo)"/>
+ <rect x="680" y="28" width="567" height="424" rx="14" fill="url(#dots)"/>
+ <g font-family="DejaVu Sans Mono, monospace">
+  <rect x="64" y="58" width="40" height="40" rx="10" fill="#1C3939" stroke="#3A6863"/>
+  <path d="m76 71 7 7-7 7m12 0h6" fill="none" stroke="#9CE2CB" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="118" y="83" font-size="17" fill="#A9B9C4">piruin /</text>
+  <text x="62" y="190" font-size="58" font-weight="bold" letter-spacing="-2" fill="#F0F5F6">agent<tspan fill="#8AD9BD">-</tspan>dotfiles</text>
+ </g>
+ <g font-family="Inter, DejaVu Sans, sans-serif">
+  <text x="65" y="242" font-size="29" font-weight="600" fill="#E1E9ED">One setup. Every coding agent.</text>
+  <text x="65" y="281" font-size="19" fill="#A6B8C5">Portable skills, rules and hooks for Claude Code and Codex.</text>
+ </g>
+ <g font-family="DejaVu Sans Mono, monospace" font-size="15" fill="#A6DCCB">
+  <rect x="65" y="331" width="108" height="37" rx="7" fill="#152D31" stroke="#345B59"/><text x="119" y="355" text-anchor="middle">skills/</text>
+  <rect x="184" y="331" width="106" height="37" rx="7" fill="#152D31" stroke="#345B59"/><text x="237" y="355" text-anchor="middle">rules/</text>
+  <rect x="301" y="331" width="107" height="37" rx="7" fill="#152D31" stroke="#345B59"/><text x="354.5" y="355" text-anchor="middle">hooks</text>
+  <rect x="419" y="331" width="128" height="37" rx="7" fill="#152D31" stroke="#345B59"/><text x="483" y="355" text-anchor="middle">profiles/</text>
+ </g>
+ <path d="M65 410H616" stroke="#31434C"/>
+ <text x="65" y="436" font-family="DejaVu Sans Mono, monospace" font-size="13" fill="#8C9FAA" letter-spacing="1.1">CONFIGURE ONCE / SYNC ACROSS MACHINES</text>
+ <path d="M652 54V426" stroke="#30414A" stroke-dasharray="3 8"/>
+ <!-- One source configuration, two destinations -->
+ <g font-family="Inter, DejaVu Sans, sans-serif">
+  <rect x="798" y="55" width="309" height="155" rx="15" fill="#0A1119" opacity=".7" transform="translate(0 5)"/>
+  <rect x="798" y="55" width="309" height="155" rx="15" fill="url(#card)" stroke="#41605E" stroke-width="1.5"/>
+  <rect x="798" y="55" width="309" height="43" rx="15" fill="#23353E"/><path d="M798 98h309" stroke="#3D5159"/>
+  <circle cx="817" cy="77" r="3.5" fill="#8AD9BD"/><circle cx="830" cy="77" r="3.5" fill="#677D87"/><circle cx="843" cy="77" r="3.5" fill="#677D87"/>
+  <text x="1089" y="82" text-anchor="end" font-size="13" font-family="DejaVu Sans Mono, monospace" fill="#B1C3CA">~/agent-dotfiles</text>
+  <g stroke="#8AD9BD" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+   <path d="M820 115h12l4 4h15v15h-31z"/><path d="M820 145h12l4 4h15v15h-31z"/><path d="M820 175h12l4 4h15v15h-31z"/>
+  </g>
+  <g font-family="DejaVu Sans Mono, monospace" font-size="15" fill="#DCE9EB"><text x="861" y="129">skills/</text><text x="861" y="159">rules/ + profiles/</text><text x="861" y="189">git-guards</text></g>
+  <g fill="none" stroke="#7FC9B3" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+   <path d="M952.5 210v43H817v34m135.5-34H1088v34"/>
+   <path d="m811 281 6 6 6-6m259 0 6 6 6-6"/>
+  </g>
+  <circle cx="952.5" cy="253" r="5" fill="#8AD9BD" stroke="#172930" stroke-width="2"/>
+  <!-- Destinations -->
+  <rect x="696" y="302" width="242" height="116" rx="13" fill="url(#card)" stroke="#79554C" stroke-width="1.5"/>
+  <rect x="967" y="302" width="242" height="116" rx="13" fill="url(#card)" stroke="#416B68" stroke-width="1.5"/>
+  <rect x="714" y="322" width="38" height="38" rx="9" fill="#3D2B2B"/>
+  <g stroke="#F0AC8D" stroke-width="2.6" stroke-linecap="round"><path d="M733 329v24m-12-12h24m-20.5-8.5 17 17m0-17-17 17"/></g>
+  <rect x="985" y="322" width="38" height="38" rx="9" fill="#24413E"/>
+  <g fill="none" stroke="#A0E4CD" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m994 334 7 7-7 7m12 0h7"/></g>
+  <text x="764" y="346" font-size="20" font-weight="600" fill="#F1E8E5">Claude Code</text>
+  <text x="1035" y="346" font-size="20" font-weight="600" fill="#E2F0EC">Codex</text>
+  <path d="M714 373h206m65 0h206" stroke="#384A53"/>
+  <g font-family="DejaVu Sans Mono, monospace" font-size="14"><text x="714" y="396" fill="#C0B5AF">~/.claude/</text><text x="985" y="396" fill="#B1C9C3">~/.codex/</text></g>
+ </g>
+</svg>

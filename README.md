@@ -1,4 +1,4 @@
-# agent-dotfiles
+![agent-dotfiles: one setup for every coding agent. Portable skills, rules and hooks for Claude Code and Codex.](assets/banner.svg)
 
 Dotfiles for coding agents: the skills, rules and hooks I use with both
 [Claude Code](https://code.claude.com/docs) and [Codex](https://github.com/openai/codex),
