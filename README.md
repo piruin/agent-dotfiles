@@ -17,6 +17,7 @@ kept in one place so every machine gets the same setup. Take all of it or pick s
 | --- | --- |
 | [`commit-hygiene`](skills/commit-hygiene/SKILL.md) | Squashes same-topic commits before a push, keeps distinct topics apart |
 | [`lgtm`](skills/lgtm/SKILL.md) | `/lgtm`: merges the reviewed PR, updates its linked issues, cleans up the branch and worktree |
+| [`fresh-review`](plugins/git-guards/skills/fresh-review/SKILL.md) | Hands a change to a fresh subagent with no conversation context for an independent review; bundled with the `git-guards` plugin |
 
 Install one, several or all of them, for one or both agents:
 
@@ -31,13 +32,12 @@ Skills I use without changes are not copied here. Install them from the original
 
 | Source | Skills |
 | --- | --- |
-| [thananon/9arm-skills](https://github.com/thananon/9arm-skills) | `scrutinize` |
 | [unclecatvn/agent-skills](https://github.com/unclecatvn/agent-skills) | `code-review` |
 | [piruin/odoo-agent-skills](https://github.com/piruin/odoo-agent-skills) | `odoo-16` to `odoo-19`, `odoo-workflow`, `odoo-commit`, `odoo-ship` |
 | [piruin/odox](https://github.com/piruin/odox) | `odox` |
 
 ```sh
-npx skills add thananon/9arm-skills --skill scrutinize -a claude-code -a codex -g
+npx skills add unclecatvn/agent-skills --skill code-review -a claude-code -a codex -g
 ```
 
 [Context7](https://github.com/upstash/context7) installs its `find-docs` skill and its
@@ -79,12 +79,13 @@ git clone https://github.com/piruin/agent-dotfiles ~/agent-dotfiles
 
 | Hook | When | What it does |
 | --- | --- | --- |
-| [`git-behind-check.sh`](plugins/git-guards/scripts/git-behind-check.sh) | Session start | Fetches and rebases the current branch when it is behind its upstream; never blocks the session |
+| [`session-start-sync.sh`](plugins/git-guards/scripts/session-start-sync.sh) | Session start | Fetches and rebases the current branch when it is behind its upstream; never blocks the session |
 | [`pre-push-check.sh`](plugins/git-guards/scripts/pre-push-check.sh) | Before `git push` | Runs the repository's pre-commit hooks on the files the push adds; blocks on failure |
-| [`pre-pr-scrutinize-check.sh`](plugins/git-guards/scripts/pre-pr-scrutinize-check.sh) | Before `gh pr create` | Blocks until HEAD has been reviewed with `/scrutinize` |
+| [`pre-pr-review-check.sh`](plugins/git-guards/scripts/pre-pr-review-check.sh) | Before `gh pr create` | Blocks until HEAD has been reviewed with the bundled `fresh-review` skill |
 
-Requirements: `sh` and `git` on `PATH` (Git for Windows provides both), `pre-commit` for the push
-check, and the [`scrutinize`](https://github.com/thananon/9arm-skills) skill for the PR check.
+Requirements: `sh` and `git` on `PATH` (Git for Windows provides both), and `pre-commit` for the
+push check. The plugin ships the `fresh-review` skill the PR check needs, so nothing else has to be
+installed.
 
 Claude Code:
 
@@ -94,7 +95,8 @@ Claude Code:
 ```
 
 Codex: the installer writes [`codex/hooks.json`](codex/hooks.json) to `~/.codex/hooks.json` when
-that file does not exist yet. Otherwise merge it in by hand.
+that file does not exist yet. Otherwise merge it in by hand. Install the skill the PR check needs
+with `npx skills add piruin/agent-dotfiles --skill fresh-review -a codex -g`.
 
 ## Syncing my machines
 
@@ -122,6 +124,12 @@ npx skills update -g -y
 [markdownlint-cli2](https://github.com/DavidAnson/markdownlint-cli2) and check links with
 [lychee](https://github.com/lycheeverse/lychee). CI runs the same hooks on every push and pull
 request, and weekly to catch links that broke without a commit.
+
+## Credits
+
+`fresh-review` is inspired by `scrutinize` in
+[thananon/9arm-skills](https://github.com/thananon/9arm-skills), rewritten to always run the
+review in a fresh subagent.
 
 ## License
 

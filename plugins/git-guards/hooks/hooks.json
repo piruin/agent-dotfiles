@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/git-behind-check.sh\"",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/session-start-sync.sh\"",
             "timeout": 30,
             "statusMessage": "Checking branch is up to date..."
           }
@@ -26,9 +26,9 @@
           {
             "type": "command",
             "if": "Bash(gh pr create*)",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/pre-pr-scrutinize-check.sh\"",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/pre-pr-review-check.sh\"",
             "timeout": 30,
-            "statusMessage": "Checking this commit was reviewed with /scrutinize..."
+            "statusMessage": "Checking this commit has a fresh-review..."
           }
         ]
       }

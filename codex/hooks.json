@@ -4,7 +4,7 @@
       {
         "matcher": "startup",
         "hooks": [
-          { "type": "command", "command": "sh \"{{SCRIPTS}}/git-behind-check.sh\"", "timeout": 30 }
+          { "type": "command", "command": "sh \"{{SCRIPTS}}/session-start-sync.sh\"", "timeout": 30 }
         ]
       }
     ],
@@ -12,7 +12,7 @@
       {
         "hooks": [
           { "type": "command", "command": "sh \"{{SCRIPTS}}/pre-push-check.sh\"", "timeout": 300 },
-          { "type": "command", "command": "sh \"{{SCRIPTS}}/pre-pr-scrutinize-check.sh\"", "timeout": 30 }
+          { "type": "command", "command": "sh \"{{SCRIPTS}}/pre-pr-review-check.sh\"", "timeout": 30 }
         ]
       }
     ]
