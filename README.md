@@ -95,7 +95,9 @@ Claude Code:
 ```
 
 Codex: the installer writes [`codex/hooks.json`](codex/hooks.json) to `~/.codex/hooks.json` when
-that file does not exist yet. Otherwise merge it in by hand. Install the skill the PR check needs
+that file does not exist yet. Otherwise merge it in by hand. On Windows, Codex runs hooks
+through `cmd.exe`, so `install.ps1` points them at Git for Windows' `sh.exe`. Codex runs new or
+changed hooks only after you trust them: open `/hooks` in Codex and approve them. Install the skill the PR check needs
 with `npx skills add piruin/agent-dotfiles --skill fresh-review -a codex -g`.
 
 ## Syncing my machines

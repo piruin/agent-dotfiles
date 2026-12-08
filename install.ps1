@@ -46,7 +46,13 @@ $codexHooks = "$HOME/.codex/hooks.json"
 if (Test-Path $codexHooks) {
     Write-Host "Skipped $codexHooks (already exists). Merge codex/hooks.json into it by hand if you want the git guards."
 } else {
-    $hooks = [IO.File]::ReadAllText("$repo/codex/hooks.json").Replace('{{SCRIPTS}}', "$repo/plugins/git-guards/scripts")
+    # Codex runs Windows hook commands through cmd.exe, where Git's sh is not on PATH.
+    $git = (Get-Command git -ErrorAction Stop).Source
+    $sh = Join-Path (Split-Path (Split-Path $git)) 'bin/sh.exe'
+    if (-not (Test-Path $sh)) { throw "Git for Windows sh.exe not found at $sh" }
+    $hooks = [IO.File]::ReadAllText("$repo/codex/hooks.json").
+        Replace('{{SH}}', '\"' + $sh.Replace('\', '/') + '\"').
+        Replace('{{SCRIPTS}}', "$repo/plugins/git-guards/scripts")
     [IO.File]::WriteAllText($codexHooks, $hooks, $utf8)
     Write-Host "Wrote $codexHooks"
 }

@@ -54,6 +54,6 @@ done | set_managed_block "$HOME/.codex/AGENTS.md"
 if [ -f "$HOME/.codex/hooks.json" ]; then
     echo "Skipped $HOME/.codex/hooks.json (already exists). Merge codex/hooks.json into it by hand if you want the git guards."
 else
-    sed "s|{{SCRIPTS}}|$repo/plugins/git-guards/scripts|g" "$repo/codex/hooks.json" > "$HOME/.codex/hooks.json"
+    sed -e "s|{{SH}}|sh|g" -e "s|{{SCRIPTS}}|$repo/plugins/git-guards/scripts|g" "$repo/codex/hooks.json" > "$HOME/.codex/hooks.json"
     echo "Wrote $HOME/.codex/hooks.json"
 fi

@@ -31,6 +31,25 @@
             "statusMessage": "Checking this commit has a fresh-review..."
           }
         ]
+      },
+      {
+        "matcher": "PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "PowerShell(git push*)",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/pre-push-check.sh\"",
+            "timeout": 300,
+            "statusMessage": "Running pre-commit on the files this push adds..."
+          },
+          {
+            "type": "command",
+            "if": "PowerShell(gh pr create*)",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/pre-pr-review-check.sh\"",
+            "timeout": 30,
+            "statusMessage": "Checking this commit has a fresh-review..."
+          }
+        ]
       }
     ]
   }
