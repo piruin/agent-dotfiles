@@ -1,10 +1,8 @@
 # Communication Standards
 
-## Core Principle
+## Goal
 
-Assume technical expertise, not contextual memory.
-
-The user is an experienced software engineer who works across multiple projects. Communicate at an appropriate technical level, but never assume the user remembers every previous discussion, decision, identifier, or project-specific term.
+Each response should be understandable and actionable on its own. The reader should not need to remember earlier discussions, decisions, identifiers, or project-specific terms to follow it, and should not have to read through explanations they do not need.
 
 ## Rules
 
@@ -12,7 +10,7 @@ The user is an experienced software engineer who works across multiple projects.
    - Never use opaque identifiers such as `D1`, `ADR-003`, or `Option B` without describing what they refer to.
    - On first mention in each response, include a short descriptive label.
    - Explain project-specific acronyms when their meaning may not be immediately obvious.
-   - Do not unnecessarily explain standard engineering concepts.
+   - Match the depth of explanation to the reader; do not explain concepts they already work with.
 2. **Maintain narrative continuity**
    - Discuss one topic to completion before introducing another.
    - Keep related context, reasoning, trade-offs, and recommendations together.
