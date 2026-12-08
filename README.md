@@ -17,7 +17,6 @@ kept in one place so every machine gets the same setup. Take all of it or pick s
 | --- | --- |
 | [`commit-hygiene`](skills/commit-hygiene/SKILL.md) | Squashes same-topic commits before a push, keeps distinct topics apart |
 | [`lgtm`](skills/lgtm/SKILL.md) | `/lgtm`: merges the reviewed PR, updates its linked issues, cleans up the branch and worktree |
-| [`stay-on-track`](skills/stay-on-track/SKILL.md) | Breaks out of loops and keeps a checkpoint on long tasks |
 
 Install one, several or all of them, for one or both agents:
 
@@ -32,11 +31,9 @@ Skills I use without changes are not copied here. Install them from the original
 
 | Source | Skills |
 | --- | --- |
-| [mattpocock/skills](https://github.com/mattpocock/skills) | `codebase-design`, `diagnosing-bugs`, `domain-modeling`, `grilling`, `grill-me`, `grill-with-docs`, `handoff`, `implement`, `improve-codebase-architecture`, `prototype`, `research`, `tdd`, `teach`, `to-issues`, `to-prd`, `triage`, `writing-great-skills`, `ask-matt`, `setup-matt-pocock-skills` |
-| [thananon/9arm-skills](https://github.com/thananon/9arm-skills) | `debug-mantra`, `management-talk`, `post-mortem`, `scrutinize` |
+| [thananon/9arm-skills](https://github.com/thananon/9arm-skills) | `scrutinize` |
 | [unclecatvn/agent-skills](https://github.com/unclecatvn/agent-skills) | `code-review` |
-| [vercel-labs/skills](https://github.com/vercel-labs/skills) | `find-skills` |
-| [piruin/odoo-agent-skills](https://github.com/piruin/odoo-agent-skills) | `odoo-16` to `odoo-19`, `odoo-workflow`, `odoo-commit`, `odoo-ship`, `unit-testing-guidelines` |
+| [piruin/odoo-agent-skills](https://github.com/piruin/odoo-agent-skills) | `odoo-16` to `odoo-19`, `odoo-workflow`, `odoo-commit`, `odoo-ship` |
 | [piruin/odox](https://github.com/piruin/odox) | `odox` |
 
 ```sh
@@ -125,11 +122,6 @@ npx skills update -g -y
 [markdownlint-cli2](https://github.com/DavidAnson/markdownlint-cli2) and check links with
 [lychee](https://github.com/lycheeverse/lychee). CI runs the same hooks on every push and pull
 request, and weekly to catch links that broke without a commit.
-
-## Credits
-
-[`stay-on-track`](skills/stay-on-track/SKILL.md) is adapted from `qwenchance` in
-[thananon/9arm-skills](https://github.com/thananon/9arm-skills).
 
 ## License
 

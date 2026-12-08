@@ -1,4 +1,0 @@
-interface:
-  display_name: "Stay on Track"
-  short_description: "Recover from loops and preserve long-task progress"
-  default_prompt: "Use $stay-on-track to recover progress on this task and preserve a checkpoint when needed."

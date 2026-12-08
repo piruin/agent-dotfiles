@@ -129,6 +129,21 @@ Avoid extracting trivial one-line functions unless the extracted name communicat
 - Error messages should contain enough context to diagnose the problem.
 - Do not use comments to compensate for unclear error-handling behavior.
 
+## Tests
+
+Apply these when writing, changing, or reviewing tests. Follow the project's test framework and conventions. In reviews, report concrete gaps in the behavior a test should protect; do not ask for tests only for coverage.
+
+- Test observable behavior through the public interface. Do not couple tests to private helpers, call order, or internal structure; a refactor that keeps behavior should not break a test.
+- Mock only at external boundaries, or when the interaction is itself the contract (for example, exactly one notification sent). Never mock the behavior under test or assert a value configured on such a mock.
+- Derive expected values from requirements or business rules, not by copying production logic. If the rule is unclear, investigate or ask. Label tests that only capture existing behavior before a refactor as characterization tests.
+- One clear scenario per test, named for condition and outcome, such as `test_rejects_order_when_stock_is_insufficient`. Keep Arrange, Act, Assert visible; a little duplication beats heavy test abstraction.
+- Make assertions specific enough that wrong production behavior would fail them.
+- Control time, randomness, globals, network, and shared state so tests are independent and repeatable.
+- Use plain unit tests for pure logic and the framework's own test facilities for framework-dependent behavior such as persistence, constraints, and permissions. Do not mock the framework's data access or ORM when the behavior under test depends on it.
+- Prioritize business rules, boundaries, invalid input, failure paths, and reported bugs. Coverage is a diagnostic, not a target.
+- For a bug fix, add a regression test when practical and confirm it fails without the fix.
+- Never make a test pass by weakening assertions, skipping or deleting it, or changing the expected result without a requirement change.
+
 ## Refactoring Existing Code
 
 When modifying existing code:
