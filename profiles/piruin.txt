@@ -1,5 +1,4 @@
 # Rules loaded for every session, one name per line (rules/<name>.md).
-context7
 no-attribution
 check-repo-templates
 clean-code
