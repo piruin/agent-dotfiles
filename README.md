@@ -16,7 +16,8 @@ kept in one place so every machine gets the same setup. Take all of it or pick s
 | Skill | What it does |
 | --- | --- |
 | [`commit-hygiene`](skills/commit-hygiene/SKILL.md) | Squashes same-topic commits before a push, keeps distinct topics apart |
-| [`lgtm`](skills/lgtm/SKILL.md) | `/lgtm`: merges the reviewed PR, updates its linked issues, cleans up the branch and worktree |
+| [`lgtm`](skills/lgtm/SKILL.md) | `/lgtm`: merges your own reviewed PR, tidies up its linked issues, cleans up the branch and worktree |
+| [`review-pr`](skills/review-pr/SKILL.md) | Reviews, approves and merges other people's pull requests, one or a batch, in dependency order |
 | [`fresh-review`](plugins/git-guards/skills/fresh-review/SKILL.md) | Hands a change to a fresh subagent with no conversation context for an independent review; bundled with the `git-guards` plugin |
 
 Install one, several or all of them, for one or both agents:

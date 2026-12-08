@@ -8,6 +8,7 @@ description: >
   the machine back in a ready state - switch to the base branch, pull it, and
   remove the feature branch and its worktree. If it is already merged, do the
   local cleanup only. Works with any Git host through its CLI or API.
+  For reviewing or merging other people's pull requests, use review-pr.
   Runs only when the user types /lgtm.
 argument-hint: "[pr-number|branch]"
 disable-model-invocation: true
