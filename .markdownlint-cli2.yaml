@@ -1,0 +1,5 @@
+config:
+  # Rules and skills are prose read by agents; hard-wrapping them adds noise to diffs.
+  MD013: false
+  # Skills may start with YAML front matter and a non-H1 heading.
+  MD041: false

@@ -1,0 +1,6 @@
+# Example links in rules and skills that are not meant to resolve.
+exclude = [
+  '^https://github\.com/piruin/agent-dotfiles/(blob|tree)/',
+]
+cache = true
+max_cache_age = "1d"

@@ -1,0 +1,14 @@
+{
+  "name": "agent-dotfiles",
+  "owner": {
+    "name": "piruin"
+  },
+  "description": "Hooks from piruin/agent-dotfiles for Claude Code.",
+  "plugins": [
+    {
+      "name": "git-guards",
+      "source": "./plugins/git-guards",
+      "description": "Git guard hooks: sync the branch on session start, run pre-commit before git push, require a /scrutinize review before gh pr create."
+    }
+  ]
+}

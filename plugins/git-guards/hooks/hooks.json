@@ -1,0 +1,37 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/git-behind-check.sh\"",
+            "timeout": 30,
+            "statusMessage": "Checking branch is up to date..."
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Bash(git push*)",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/pre-push-check.sh\"",
+            "timeout": 300,
+            "statusMessage": "Running pre-commit on the files this push adds..."
+          },
+          {
+            "type": "command",
+            "if": "Bash(gh pr create*)",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/pre-pr-scrutinize-check.sh\"",
+            "timeout": 30,
+            "statusMessage": "Checking this commit was reviewed with /scrutinize..."
+          }
+        ]
+      }
+    ]
+  }
+}
