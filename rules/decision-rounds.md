@@ -1,10 +1,12 @@
 # Decision Rounds
 
-When a turn needs **2 or more** decisions from me, do not present them as one long message. Ask
-them one at a time. (The threshold is the number above; change it here.)
+When to ask me, and how. When a turn needs **2 or more** decisions from me, do not present them
+as one long message. Ask them one at a time. (The threshold is the number above; change it here.)
 
 ## Before asking
 
+- Ask only when the missing answer materially affects safety, correctness, or a major architectural
+  decision. Otherwise make a reasonable assumption, state it, and proceed.
 - Separate decisions from fixes. A decision is a real choice between options with different
   consequences that is mine to make. Something with one correct answer is a fix: do it yourself
   and list it at the end.
@@ -33,8 +35,15 @@ them one at a time. (The threshold is the number above; change it here.)
 - Show the decisions in one table.
 - Point out any consequence of an answer that I may not have expected.
 - List the fixes you will make without asking.
-- Then carry on with the work. Ask again only when the action itself needs my authorization,
-  such as a commit, a push, or something destructive.
+- Then carry on with the work. Ask again only for an action listed under "Always ask first".
+
+## Always ask first
+
+These need my explicit approval every time, even after earlier answers or when the work seems
+to call for them:
+
+- Commits and pushes.
+- Destructive commands and deleting data.
 
 ## Where the question tool is unavailable
 

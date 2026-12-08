@@ -6,5 +6,5 @@ communication
 decision-rounds
 loop-discipline
 software-design
-working-profile
+operations
 windows-shell

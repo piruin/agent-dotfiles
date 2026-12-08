@@ -13,6 +13,7 @@ Write code following Clean Code principles. Optimize for readability, simplicity
 - Prefer early returns and guard clauses over deeply nested conditionals.
 - Keep business logic separate from infrastructure, I/O, framework glue, and presentation logic where practical.
 - Preserve existing architectural conventions unless there is a strong reason to change them.
+- Measure before optimizing. Use benchmarks, profiles, logs, or metrics to find the real bottleneck instead of optimizing on assumption.
 
 ## Comments
 
@@ -143,6 +144,7 @@ Apply these when writing, changing, or reviewing tests. Follow the project's tes
 - Prioritize business rules, boundaries, invalid input, failure paths, and reported bugs. Coverage is a diagnostic, not a target.
 - For a bug fix, add a regression test when practical and confirm it fails without the fix.
 - Never make a test pass by weakening assertions, skipping or deleting it, or changing the expected result without a requirement change.
+- Never claim a test, lint, or other check passed unless it was actually run. Report what ran, what did not, and which behavior is still unverified.
 
 ## Refactoring Existing Code
 

@@ -31,6 +31,9 @@ Module-level design: how dependencies point and where boundaries sit. `clean-cod
 - Keep changes localized wherever practical.
 - Preserve existing contracts unless a change is justified.
 - Prefer incremental improvements over large structural rewrites.
+- Value reversibility: prefer explicit migration paths and rollback options. Do not assume zero downtime or high availability is required unless the project says so.
+- Do not assume a system needs Kubernetes, microservices, a dedicated platform, or a new framework.
+- Do not carry a previous project's decision into a new one without checking the new project's constraints.
 
 ## 5. Before Adding an Abstraction, Layer, or Dependency
 
