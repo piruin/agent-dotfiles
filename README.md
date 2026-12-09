@@ -1,17 +1,78 @@
 ![agent-dotfiles: one setup for every coding agent. Portable skills, rules and hooks for Claude Code and Codex.](assets/banner.svg)
 
-Dotfiles for coding agents: the skills, rules and hooks I use with both
-[Claude Code](https://code.claude.com/docs) and [Codex](https://github.com/openai/codex),
-kept in one place so every machine gets the same setup. Take all of it or pick single pieces.
+[![CI](https://github.com/piruin/agent-dotfiles/actions/workflows/ci.yml/badge.svg)](https://github.com/piruin/agent-dotfiles/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-| Part | What it is | How it is installed |
-| --- | --- | --- |
-| [`skills/`](skills) | Skills I wrote or modified | `npx skills add` |
-| [`rules/`](rules) | Always-on instructions, plain Markdown for any agent | `install.ps1` / `install.sh` with a profile |
-| [`profiles/`](profiles) | Which rules a person loads | read by the installer |
-| [`plugins/git-guards/`](plugins/git-guards) | Git guard hooks | Claude Code plugin; [`codex/hooks.json`](codex/hooks.json) for Codex |
+I use two coding agents, [Claude Code](https://code.claude.com/docs) and
+[Codex](https://github.com/openai/codex), on several machines. I want them to behave the same
+everywhere: write code the same way, talk to me the same way, and follow the same git routine.
+This repository is that setup: skills, rules and hooks, kept in one place. Take all of it or pick
+single pieces.
 
-## Skills
+## A change, from session start to merge
+
+```mermaid
+flowchart LR
+    A[Session starts] -->|session-start-sync| B[Agent works]
+    B -->|rules| C[Commit]
+    C -->|commit-hygiene<br/>pre-push-check| D[Push]
+    D -->|fresh-review<br/>pre-pr-review-check| E[Pull request]
+    E -->|lgtm / rubber-stamp| F[Merged]
+```
+
+When a session starts, the [`git-guards`](#hooks) hook fetches and rebases the branch if it fell
+behind its upstream. While the agent works, the [rules](#rules) shape how it writes and talks:
+small, readable code, one decision asked at a time, no AI attribution in commits or PRs.
+
+Before pushing, [`commit-hygiene`](skills/commit-hygiene/SKILL.md) folds same-topic commits
+together, and a hook runs the repository's pre-commit checks on what the push adds. `gh pr create`
+is blocked until [`fresh-review`](plugins/git-guards/skills/fresh-review/SKILL.md) has reviewed
+HEAD in a fresh subagent that never saw the conversation.
+
+Once a pull request is reviewed, [`/lgtm`](skills/lgtm/SKILL.md) merges your own and cleans up the
+branch, worktree and linked issues. [`rubber-stamp`](skills/rubber-stamp/SKILL.md) gives other
+people's pull requests a quick review and merges them, one or a batch, in dependency order.
+
+## Quick start
+
+Everything, on a new machine. Copy [`profiles/piruin.txt`](profiles/piruin.txt) to
+`profiles/<you>.txt` first if you want a different set of [rules](#rules).
+
+```powershell
+git clone https://github.com/piruin/agent-dotfiles $HOME\agent-dotfiles
+npx skills add piruin/agent-dotfiles --skill '*' -a claude-code -a codex -g -y
+& $HOME\agent-dotfiles\install.ps1 -Profile piruin
+```
+
+```sh
+git clone https://github.com/piruin/agent-dotfiles ~/agent-dotfiles
+npx skills add piruin/agent-dotfiles --skill '*' -a claude-code -a codex -g -y
+~/agent-dotfiles/install.sh piruin
+```
+
+Then:
+
+1. In Claude Code, install the hooks plugin:
+
+   ```text
+   /plugin marketplace add piruin/agent-dotfiles
+   /plugin install git-guards@agent-dotfiles
+   ```
+
+2. In Codex, open `/hooks` and trust the new hooks. Codex does not run them until you do.
+3. Install the [skills from other authors](#skills-from-other-authors).
+
+After pushing a change from any machine, update the others:
+
+```powershell
+git -C $HOME\agent-dotfiles pull
+npx skills update -g -y
+& $HOME\agent-dotfiles\install.ps1 -Profile piruin
+```
+
+## Pick single pieces
+
+### Skills
 
 | Skill | What it does |
 | --- | --- |
@@ -27,56 +88,43 @@ npx skills add piruin/agent-dotfiles --skill lgtm -a claude-code -a codex -g
 npx skills add piruin/agent-dotfiles --skill '*' -a claude-code -a codex -g
 ```
 
-### Skills from other authors
+### Rules
 
-Skills I use without changes are not copied here. Install them from the original repository:
+Each file in [`rules/`](rules) is a standalone instruction in plain Markdown.
 
-| Source | Skills |
+| Rule | What it tells the agent |
 | --- | --- |
-| [unclecatvn/agent-skills](https://github.com/unclecatvn/agent-skills) | `code-review` |
-| [piruin/odoo-agent-skills](https://github.com/piruin/odoo-agent-skills) | `odoo-16` to `odoo-19`, `odoo-workflow`, `odoo-commit`, `odoo-ship` |
-| [piruin/odox](https://github.com/piruin/odox) | `odox` |
+| [`no-attribution`](rules/no-attribution.md) | Never add Claude or AI attribution to commits, PRs or documents |
+| [`check-repo-templates`](rules/check-repo-templates.md) | Follow the repository's issue and PR templates |
+| [`clean-code`](rules/clean-code.md) | Readable, simple code; comments explain why, not what; behavior-focused tests |
+| [`software-design`](rules/software-design.md) | Deliberate dependencies and boundaries, no abstraction without a reason |
+| [`communication`](rules/communication.md) | Answers that stand on their own, with no opaque references or redundant summaries |
+| [`decision-rounds`](rules/decision-rounds.md) | Ask decisions one at a time, with a briefing and a recommended option |
+| [`loop-discipline`](rules/loop-discipline.md) | Stop retrying what already failed and ask instead |
+| [`operations`](rules/operations.md) | Reproducible infrastructure work, approval before risky operations |
+| [`windows-shell`](rules/windows-shell.md) | On Windows, give commands for PowerShell 5.1 |
 
-```sh
-npx skills add unclecatvn/agent-skills --skill code-review -a claude-code -a codex -g
-```
-
-[Context7](https://github.com/upstash/context7) installs its `find-docs` skill and its
-documentation-lookup rule with its own setup command:
-
-```sh
-npx ctx7 setup --cli --claude --codex
-```
-
-## Rules
-
-Each file in [`rules/`](rules) is a standalone instruction. A profile in [`profiles/`](profiles)
-lists the rules to load, one name per line. Copy [`profiles/piruin.txt`](profiles/piruin.txt)
-to `profiles/<you>.txt` and remove what you do not want.
-
-The installer writes the profile into both agents' global instructions:
-
-- **Claude Code**: `~/.claude/CLAUDE.md` gets one `@import` per rule pointing into the clone,
-  so a `git pull` updates the rules without reinstalling.
-- **Codex**: `~/.codex/AGENTS.md` gets a copy of the rules, because Codex has no imports.
-  Rerun the installer after a `git pull`.
-
-The installer only replaces the block between `<!-- agent-dotfiles:start -->` and
-`<!-- agent-dotfiles:end -->` and keeps the rest of each file, such as the block
-`npx ctx7 setup` adds. On the first run it appends the block, so remove any older copies of the
-same rules from those files by hand.
+A profile in [`profiles/`](profiles) lists the rules to load, one name per line. Copy
+[`profiles/piruin.txt`](profiles/piruin.txt) to `profiles/<you>.txt`, remove what you do not want,
+and run the installer with your profile name:
 
 ```powershell
 git clone https://github.com/piruin/agent-dotfiles $HOME\agent-dotfiles
-& $HOME\agent-dotfiles\install.ps1 -Profile piruin
+& $HOME\agent-dotfiles\install.ps1 -Profile <you>
 ```
 
 ```sh
 git clone https://github.com/piruin/agent-dotfiles ~/agent-dotfiles
-~/agent-dotfiles/install.sh piruin
+~/agent-dotfiles/install.sh <you>
 ```
 
-## Hooks: git-guards
+On the first run the installer appends its rules to `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md`.
+If those files already contain copies of the same rules, remove the old copies by hand. After a
+`git pull`, rerun the installer so Codex gets the new rules.
+
+### Hooks
+
+The `git-guards` plugin:
 
 | Hook | When | What it does |
 | --- | --- | --- |
@@ -85,41 +133,47 @@ git clone https://github.com/piruin/agent-dotfiles ~/agent-dotfiles
 | [`pre-pr-review-check.sh`](plugins/git-guards/scripts/pre-pr-review-check.sh) | Before `gh pr create` | Blocks until HEAD has been reviewed with the bundled `fresh-review` skill |
 
 Requirements: `sh` and `git` on `PATH` (Git for Windows provides both), and `pre-commit` for the
-push check. The plugin ships the `fresh-review` skill the PR check needs, so nothing else has to be
-installed.
+push check.
 
-Claude Code:
+**Claude Code:** install the plugin as in the [quick start](#quick-start). It ships the
+`fresh-review` skill the PR check needs, so nothing else has to be installed.
 
-```text
-/plugin marketplace add piruin/agent-dotfiles
-/plugin install git-guards@agent-dotfiles
+**Codex:** the installer writes [`codex/hooks.json`](codex/hooks.json) to `~/.codex/hooks.json`
+when that file does not exist yet; otherwise merge it in by hand. Then open `/hooks` in Codex and
+trust the hooks, and install the skill the PR check needs:
+
+```sh
+npx skills add piruin/agent-dotfiles --skill fresh-review -a codex -g
 ```
 
-Codex: the installer writes [`codex/hooks.json`](codex/hooks.json) to `~/.codex/hooks.json` when
-that file does not exist yet. Otherwise merge it in by hand. On Windows, Codex runs hooks
-through `cmd.exe`, so `install.ps1` points them at Git for Windows' `sh.exe`. Codex runs new or
-changed hooks only after you trust them: open `/hooks` in Codex and approve them. Install the skill the PR check needs
-with `npx skills add piruin/agent-dotfiles --skill fresh-review -a codex -g`.
+### Skills from other authors
 
-## Syncing my machines
+Skills I use without changes are not copied here. Install them from the original repository:
 
-First time on a machine:
+| Source | Skills | Install |
+| --- | --- | --- |
+| [unclecatvn/agent-skills](https://github.com/unclecatvn/agent-skills) | `odoo-16` to `odoo-19`, `odoo-workflow`, `odoo-commit` | `npx skills add unclecatvn/agent-skills --skill 'odoo-*' -a claude-code -a codex -g` |
+| [thananon/9arm-skills](https://github.com/thananon/9arm-skills) | `scrutinize` | `npx skills add thananon/9arm-skills --skill scrutinize -a claude-code -a codex -g` |
+| [upstash/context7](https://github.com/upstash/context7) | `find-docs`, plus a documentation-lookup rule | `npx ctx7 setup --cli --claude --codex` |
 
-```powershell
-git clone https://github.com/piruin/agent-dotfiles $HOME\Workspace\piruin\agent-dotfiles
-npx skills add piruin/agent-dotfiles --skill '*' -a claude-code -a codex -g -y
-& $HOME\Workspace\piruin\agent-dotfiles\install.ps1 -Profile piruin
-```
+<details>
+<summary>How the installer works</summary>
 
-Then install the skills from other authors listed above and the `git-guards` plugin.
+The installer writes the profile's rules into both agents' global instructions:
 
-After pushing a change from any machine, on the others:
+- **Claude Code**: `~/.claude/CLAUDE.md` gets one `@import` per rule pointing into the clone,
+  so a `git pull` updates the rules without reinstalling.
+- **Codex**: `~/.codex/AGENTS.md` gets a copy of the rules, because Codex has no imports.
+  That is why it needs a rerun after a `git pull`.
 
-```powershell
-git -C $HOME\Workspace\piruin\agent-dotfiles pull
-npx skills update -g -y
-& $HOME\Workspace\piruin\agent-dotfiles\install.ps1 -Profile piruin
-```
+It only replaces the block between `<!-- agent-dotfiles:start -->` and
+`<!-- agent-dotfiles:end -->` and keeps the rest of each file, such as the block
+`npx ctx7 setup` adds.
+
+On Windows, Codex runs hooks through `cmd.exe`, so `install.ps1` points them at Git for Windows'
+`sh.exe`.
+
+</details>
 
 ## Contributing
 

@@ -3,3 +3,6 @@ config:
   MD013: false
   # Skills may start with YAML front matter and a non-H1 heading.
   MD041: false
+  # Collapsible sections keep reference detail out of the README's main flow.
+  MD033:
+    allowed_elements: [details, summary]
