@@ -1,7 +1,7 @@
 ---
 name: rubber-stamp
-description: Quick review for work that is not critical or that the user has already reviewed. Reviews, approves with "LGTM", and merges other people's pull or merge requests in dependency order, on any Git host.
-argument-hint: "<number|list|range> [follow-up] [review only|request changes|merge]"
+description: Quick review for work that is not critical or that the user has already reviewed. Reviews, approves with "LGTM" or requests changes, and merges other people's pull or merge requests in dependency order, on any Git host.
+argument-hint: "<number|list|range> [follow-up] [review only|post review|merge]"
 disable-model-invocation: true
 ---
 
@@ -28,9 +28,9 @@ whatever is available and signed in: its connector, its CLI (`gh`, `glab`,
 
 | The user asked for | You may |
 | --- | --- |
-| Nothing more (the default) | Read, report, and approve each pull request that passes the gates in step 5. |
+| Nothing more (the default) | Read, report, request changes for in-scope blockers (step 4), and approve each pull request that passes the gates in step 5. |
 | Review only, or no approval | Read and report. Nothing is posted to the host. |
-| Request changes, or post the review | Also submit reviews and comments for findings. |
+| Post the review | Also comment on findings that do not block. |
 | Merge | Also merge eligible pull requests in order. |
 
 Rewriting a branch, pushing, changing the merge method, and widening a pull
@@ -64,7 +64,7 @@ already agreed workflow can still block.
 On a follow-up, review only what changed since the head you last reviewed,
 recheck earlier findings against it, and carry forward any still open.
 
-For an in-scope blocker, and only when allowed, submit a "request changes"
+For an in-scope blocker, unless the user asked for a review only, submit a "request changes"
 review tied to the reviewed commit: the trigger, what happened, what should
 happen, and how to verify it. Do not post the same review again on an unchanged
 head.
