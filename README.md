@@ -14,6 +14,7 @@ single pieces.
 ```mermaid
 flowchart LR
     A[Session starts] -->|session-start-sync| B[Agent works]
+    B <-->|pair-programming| P[Partner agent]
     B -->|rules| C[Commit]
     C -->|commit-hygiene<br/>pre-push-check| D[Push]
     D -->|fresh-review<br/>pre-pr-review-check| E[Pull request]
@@ -22,7 +23,10 @@ flowchart LR
 
 When a session starts, the [`git-guards`](#hooks) hook fetches and rebases the branch if it fell
 behind its upstream. While the agent works, the [rules](#rules) shape how it writes and talks:
-small, readable code, one decision asked at a time, no AI attribution in commits or PRs.
+small, readable code, one decision asked at a time, no AI attribution in commits or PRs. When you
+ask for it, [`pair-programming`](skills/pair-programming/SKILL.md) brings in the other agent
+(Codex for Claude Code, Claude Code for Codex) as a read-only partner that checks plans and
+reviews changes, in one session that keeps its context until the task is done.
 
 Before pushing, [`commit-hygiene`](skills/commit-hygiene/SKILL.md) folds same-topic commits
 together, and a hook runs the repository's pre-commit checks on what the push adds. `gh pr create`
