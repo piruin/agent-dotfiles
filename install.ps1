@@ -61,7 +61,7 @@ if (Test-Path $codexHooks) {
 $pairScript = "$HOME/.agents/skills/pair-programming/scripts/pair.mjs".Replace('\', '/')
 $pairRules = "$HOME/.codex/rules/pair-programming.rules"
 New-Item -ItemType Directory -Force (Split-Path $pairRules) | Out-Null
-$rulesText = [IO.File]::ReadAllText("$repo/codex/pair-programming.rules").
+$rulesText = [IO.File]::ReadAllText("$repo/skills/pair-programming/codex.rules").
     Replace('{{SCRIPT_BACKSLASH}}', $pairScript.Replace('/', '\\')).
     Replace('{{SCRIPT}}', $pairScript)
 [IO.File]::WriteAllText($pairRules, $rulesText, $utf8)

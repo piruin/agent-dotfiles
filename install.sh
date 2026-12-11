@@ -61,5 +61,5 @@ fi
 pair_script="$HOME/.agents/skills/pair-programming/scripts/pair.mjs"
 mkdir -p "$HOME/.codex/rules"
 sed -e "s|{{SCRIPT_BACKSLASH}}|$pair_script|" -e "s|{{SCRIPT}}|$pair_script|" \
-    "$repo/codex/pair-programming.rules" > "$HOME/.codex/rules/pair-programming.rules"
+    "$repo/skills/pair-programming/codex.rules" > "$HOME/.codex/rules/pair-programming.rules"
 echo "Wrote $HOME/.codex/rules/pair-programming.rules"
