@@ -2,6 +2,12 @@
 # Keep a Claude Code session's current Git branch synchronized when possible.
 # This hook is advisory: it must never prevent a session from starting.
 
+# A pair-programming partner shares the driver's worktree; a rebase here would
+# rewrite files the driver is editing.
+if [ -n "${PAIR_ROLE:-}" ]; then
+    exit 0
+fi
+
 if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     exit 0
 fi

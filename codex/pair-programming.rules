@@ -1,0 +1,7 @@
+# Lets Codex call its pair-programming partner without an approval prompt.
+# The installer fills in the installed script's path, with forward slashes and with backslashes.
+prefix_rule(
+    pattern = ["node", ["{{SCRIPT}}", "{{SCRIPT_BACKSLASH}}"]],
+    decision = "allow",
+    justification = "pair-programming skill: sends a message to the partner agent's read-only session",
+)
