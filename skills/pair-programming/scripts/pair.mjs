@@ -46,9 +46,10 @@ const topic = cleanTopic(closing ? messageFile : rawTopic);
 if (process.env.PAIR_ROLE) fail('this session is itself a pair partner and does not call another one.');
 
 // Codex runs this script outside its sandbox, while the sandboxed driver can write repository config and
-// hooks. Git runs commands named there, so the ones a status, diff, stash or worktree add would trigger
-// are forced off for every git this script and its partner run. Environment config overrides the repository's.
-const forcedGitConfig = { 'core.fsmonitor': 'false', 'core.hooksPath': devNull, 'diff.external': '' };
+// hooks. Git runs commands named there: fsmonitor and hooks are forced off for every git this script and its
+// partner run, since environment config overrides the repository's. Programs that cannot be switched off
+// without breaking git diff are refused instead, in assertNoRepositoryPrograms.
+const forcedGitConfig = { 'core.fsmonitor': 'false', 'core.hooksPath': devNull };
 Object.entries(forcedGitConfig).forEach(([key, value], index) => {
     process.env[`GIT_CONFIG_KEY_${index}`] = key;
     process.env[`GIT_CONFIG_VALUE_${index}`] = value;
@@ -59,6 +60,7 @@ const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
 const commonDir = resolve(git('rev-parse', '--path-format=absolute', '--git-common-dir'));
 const inMainCheckout = resolve(git('rev-parse', '--absolute-git-dir')) === commonDir;
 assertOrdinaryRepository();
+assertNoRepositoryPrograms();
 // Maps a task's topic to its worktree, so a driver that stays in the main checkout reaches the worktree.
 const worktreeIndexDir = join(commonDir, 'pair-worktrees');
 
@@ -75,7 +77,7 @@ if (closing && inMainCheckout && !(topic && existsSync(join(worktreeIndexDir, to
     process.exit(0);
 }
 // Claude finds a session by the directory it started in, so every call runs from the worktree root.
-const worktreeRoot = inMainCheckout ? indexedWorktree(topic) : git('rev-parse', '--show-toplevel');
+const worktreeRoot = resolve(inMainCheckout ? indexedWorktree(topic) : git('rev-parse', '--show-toplevel'));
 const gitDir = worktreeGitDir(worktreeRoot);
 
 const pairDir = join(gitDir, 'pair');
@@ -87,7 +89,9 @@ if (closing) {
     for (const file of [idFile, topicFile, codexReplyFile]) rmSync(file, { force: true });
     // A later task with the same topic then gets a worktree of its own instead of this one.
     const indexFile = topic && join(worktreeIndexDir, topicSlug(topic));
-    if (indexFile && existsSync(indexFile) && readFileSync(indexFile, 'utf8') === worktreeRoot) rmSync(indexFile);
+    if (indexFile && existsSync(indexFile) && resolve(readFileSync(indexFile, 'utf8')) === worktreeRoot) {
+        rmSync(indexFile);
+    }
     console.log(`pair: closed the ${partner} session.`);
     process.exit(0);
 }
@@ -210,6 +214,23 @@ function assertOrdinaryRepository() {
         || outer.stdout.trim() === 'true') {
         fail(`${repositoryRoot} is not an ordinary checkout (its .git is out of place, or it sits inside `
             + 'another repository); pair-programming does not run there.');
+    }
+}
+
+// Filter, diff and textconv programs named in the repository's own config run on checkout, stash and
+// git diff. Forcing them off would break git diff, so a repository that names any is refused. System and
+// user config are trusted: Git for Windows itself sets filter.lfs and diff.astextplain there.
+function assertNoRepositoryPrograms() {
+    const programKeys = '^(diff\\.external|diff\\..+\\.(command|textconv)|filter\\..+)$';
+    const scopes = ['--local'];
+    if (spawnSync('git', ['config', '--local', '--get', 'extensions.worktreeConfig'],
+        { encoding: 'utf8' }).stdout.trim() === 'true') scopes.push('--worktree');
+    const named = scopes.flatMap((scope) => spawnSync('git',
+        ['config', scope, '--includes', '--name-only', '--get-regexp', programKeys], { encoding: 'utf8' })
+        .stdout.split('\n').filter(Boolean));
+    if (named.length) {
+        fail(`this repository's config names programs that git would run outside Codex's sandbox `
+            + `(${named.join(', ')}); pair-programming does not run here.`);
     }
 }
 

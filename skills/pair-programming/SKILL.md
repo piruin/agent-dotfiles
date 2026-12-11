@@ -63,6 +63,11 @@ writes only under the folder Codex started in. If Codex started in a
 subfolder of the repository, it cannot write to the worktree: tell the user
 to start Codex from the repository root.
 
+The script runs outside Codex's sandbox, so it refuses repositories it
+cannot trust: a submodule, a checkout nested inside another repository, and
+a repository whose own config names a filter, diff or textconv program (for
+example `git lfs install --local`). Tell the user why if it refuses.
+
 ## Default round
 
 1. **Plan.** Work out the plan for the task and send it to the partner to
