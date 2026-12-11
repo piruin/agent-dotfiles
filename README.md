@@ -13,20 +13,22 @@ single pieces.
 
 ```mermaid
 flowchart LR
-    A[Session starts] -->|session-start-sync| B[Agent works]
-    B <-->|pair-programming| P[Partner agent]
-    B -->|rules| C[Commit]
-    C -->|commit-hygiene<br/>pre-push-check| D[Push]
-    D -->|fresh-review<br/>pre-pr-review-check| E[Pull request]
-    E -->|lgtm / rubber-stamp| F[Merged]
+    A[Session starts] -->|session-start-sync| B[Plan]
+    B -->|pair-programming:<br/>check the plan| C[Implement]
+    C -->|rules<br/>pair-programming:<br/>review the change| D[Commit]
+    D -->|commit-hygiene<br/>pre-push-check| E[Push]
+    E -->|fresh-review<br/>pre-pr-review-check| F[Pull request]
+    F -->|lgtm / rubber-stamp| G[Merged]
 ```
 
 When a session starts, the [`git-guards`](#hooks) hook fetches and rebases the branch if it fell
-behind its upstream. While the agent works, the [rules](#rules) shape how it writes and talks:
-small, readable code, one decision asked at a time, no AI attribution in commits or PRs. When you
-ask for it, [`pair-programming`](skills/pair-programming/SKILL.md) brings in the other agent
-(Codex for Claude Code, Claude Code for Codex) as a read-only partner that checks plans and
-reviews changes, in one session that keeps its context until the task is done.
+behind its upstream. The [rules](#rules) shape how the agent plans, writes and talks: small,
+readable code, one decision asked at a time, no AI attribution in commits or PRs.
+
+When you ask for it, [`pair-programming`](skills/pair-programming/SKILL.md) brings in the other
+agent (Codex for Claude Code, Claude Code for Codex) as a read-only partner. It checks the plan
+before the agent implements it and reviews the change before it is committed, in one session
+that keeps its context until the task is done.
 
 Before pushing, [`commit-hygiene`](skills/commit-hygiene/SKILL.md) folds same-topic commits
 together, and a hook runs the repository's pre-commit checks on what the push adds. `gh pr create`
