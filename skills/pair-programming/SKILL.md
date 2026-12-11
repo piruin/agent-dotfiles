@@ -65,8 +65,8 @@ to start Codex from the repository root.
 
 The script runs outside Codex's sandbox, so it refuses repositories it
 cannot trust: a submodule, a checkout nested inside another repository, and
-a repository whose own config names a filter, diff or textconv program (for
-example `git lfs install --local`). Tell the user why if it refuses.
+a repository whose own config names a filter, diff, textconv, merge or
+signature program (for example `git lfs install --local`). Tell the user why if it refuses.
 
 ## Default round
 
