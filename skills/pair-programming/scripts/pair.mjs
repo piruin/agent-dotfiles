@@ -156,8 +156,20 @@ function moveIntoWorktree() {
         spawnSync('git', ['worktree', 'remove', '--force', path]);
         fail(`${worktreesDir} changed while the worktree was being created; removed it and stopped.`);
     }
-    assertNoRepositoryPrograms({ cwd: path });
-    git('-C', path, 'reset', '--hard', '--quiet');
+    // Until the reset, the worktree has no index, and a commit there would delete every file.
+    const removeUnfinishedWorktree = () => {
+        spawnSync('git', ['worktree', 'remove', '--force', path]);
+        spawnSync('git', ['branch', '-D', `pair/${name}`]);
+    };
+    assertNoRepositoryPrograms({ cwd: path }, removeUnfinishedWorktree);
+    // Like worktree add's own checkout, submodules are left out even when submodule.recurse is set.
+    const checkout = spawnSync('git', ['-C', path, 'reset', '--hard', '--no-recurse-submodules', '--quiet'],
+        { encoding: 'utf8' });
+    if (checkout.status !== 0) {
+        removeUnfinishedWorktree();
+        fail(`could not check out ${path}; removed it, and the main checkout's changes stay there:\n`
+            + checkout.stderr);
+    }
 
     if (changes) moveChanges(path);
     // Recorded only once the move worked, so a failed move is not mistaken for a finished one on a re-run.
@@ -227,7 +239,7 @@ function assertOrdinaryRepository() {
 // stash, git diff and git log. Forcing them off would break git diff, so a repository that names any is
 // refused. Includes can depend on the branch or git dir, so the check runs in the git context that will run
 // the program. System and user config are trusted: Git for Windows itself sets filter.lfs and diff.astextplain.
-function assertNoRepositoryPrograms(context = {}) {
+function assertNoRepositoryPrograms(context = {}, beforeRefusing = () => {}) {
     const programKeys = '^(diff\\.external|diff\\..+\\.(command|textconv)|filter\\..+|merge\\..+\\.driver'
         + '|gpg\\.(.+\\.)?program|extensions\\.partialclone|remote\\..+\\.promisor)$';
     const listed = spawnSync('git', ['config', '--show-scope', '--includes', '--name-only', '--get-regexp', programKeys],
@@ -235,6 +247,7 @@ function assertNoRepositoryPrograms(context = {}) {
     const named = listed.stdout.split('\n').filter((line) => /^(local|worktree)\t/.test(line))
         .map((line) => line.split('\t')[1]);
     if (named.length) {
+        beforeRefusing();
         fail(`this repository's config names programs that git would run outside Codex's sandbox `
             + `(${named.join(', ')}); pair-programming does not run here.`);
     }
