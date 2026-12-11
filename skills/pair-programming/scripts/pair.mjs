@@ -95,9 +95,15 @@ function moveIntoWorktree() {
         console.log(`worktree: ${git('rev-parse', '--show-toplevel')}\nalready in a worktree; nothing moved`);
         return;
     }
+    const changes = execFileSync('git', ['status', '--porcelain'], { encoding: 'utf8' });
     const indexFile = join(worktreeIndexDir, topicSlug(topic));
-    if (existsSync(indexFile) && existsSync(readFileSync(indexFile, 'utf8'))) {
-        console.log(`worktree: ${readFileSync(indexFile, 'utf8')}\nthis topic already has a worktree; nothing moved`);
+    const existing = existsSync(indexFile) ? readFileSync(indexFile, 'utf8') : null;
+    if (existing && existsSync(existing)) {
+        if (changes) {
+            fail(`this topic already has the worktree ${existing}, but the main checkout has new uncommitted `
+                + 'changes. Use a new topic to move them into a worktree of their own.');
+        }
+        console.log(`worktree: ${existing}\nthis topic already has a worktree; nothing moved`);
         return;
     }
     const worktreesDir = join(git('rev-parse', '--show-toplevel'), '.worktrees');
@@ -111,23 +117,38 @@ function moveIntoWorktree() {
     const path = join(worktreesDir, name);
     // Hooks are off: Codex runs this script outside its sandbox, and a hook is often a tracked, writable file.
     git('-c', `core.hooksPath=${devNull}`, 'worktree', 'add', path, '-b', `pair/${name}`);
+
+    if (changes) moveChanges(path);
+    // Recorded only once the move worked, so a failed move is not mistaken for a finished one on a re-run.
     mkdirSync(worktreeIndexDir, { recursive: true });
     writeFileSync(indexFile, path);
-
-    const changes = execFileSync('git', ['status', '--porcelain'], { encoding: 'utf8' });
-    if (changes) {
-        git('stash', 'push', '--include-untracked', '-m', `pair-programming: ${topic}`);
-        const pop = spawnSync('git', ['-C', path, 'stash', 'pop', '--index'], { encoding: 'utf8' });
-        if (pop.status !== 0) {
-            fail(`created ${path}, but moving the changes into it failed. They are kept in the stash `
-                + `(git stash list):\n${pop.stderr}`);
-        }
-    }
     console.log(`worktree: ${path}\nbranch: pair/${name}`);
     if (changes) console.log(`moved from the main checkout:\n${changes.trimEnd()}`);
 }
 
 // A topic with no ASCII letters or digits, such as Thai, gets a hash so that two such topics differ.
+// The stash list is shared by all worktrees, so the move applies the exact stash it created
+// instead of whichever entry is newest.
+function moveChanges(path) {
+    const newestStash = () => spawnSync('git', ['rev-parse', '--quiet', '--verify', 'refs/stash'],
+        { encoding: 'utf8' }).stdout.trim();
+    const before = newestStash();
+    const stash = spawnSync('git', ['stash', 'push', '--include-untracked', '-m', `pair-programming: ${topic}`],
+        { encoding: 'utf8' });
+    const created = newestStash();
+    if (stash.status !== 0 || !created || created === before) {
+        fail(`created ${path}, but could not stash the main checkout's changes, so they stay there:\n`
+            + `${stash.stderr}${stash.stdout}`);
+    }
+    const apply = spawnSync('git', ['-C', path, 'stash', 'apply', '--index', created], { encoding: 'utf8' });
+    if (apply.status !== 0) {
+        fail(`created ${path}, but moving the changes into it failed. They are kept in the stash as `
+            + `${created} (git stash list):\n${apply.stderr}`);
+    }
+    const entry = git('stash', 'list', '--format=%gd %H').split('\n').find((line) => line.endsWith(created));
+    if (entry) git('stash', 'drop', entry.split(' ')[0]);
+}
+
 function topicSlug(text) {
     const ascii = text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     return ascii || `task-${createHash('sha1').update(text).digest('hex').slice(0, 8)}`;
@@ -169,8 +190,11 @@ async function askClaude(sessionId, prompt) {
     // Nobody can answer a permission prompt in -p, so the read-only git commands a review needs are allowed up front.
     const readOnlyTools = ['Read', 'Grep', 'Glob', ...['status', 'diff', 'log', 'show']
         .flatMap((sub) => [`Bash(git ${sub}:*)`, `PowerShell(git ${sub}:*)`])];
+    // The worktree's own .claude settings and .mcp.json are skipped: a sandboxed Codex driver can write them,
+    // and this partner runs outside that sandbox.
     const args = ['-p', sessionId ? '--resume' : '--session-id', id,
-        '--permission-mode', 'plan', '--allowedTools', readOnlyTools.join(',')];
+        '--permission-mode', 'plan', '--allowedTools', readOnlyTools.join(','),
+        '--setting-sources', 'user', '--strict-mcp-config'];
     if (!sessionId) args.push('--name', `PAIR: ${topic}`);
     const reply = await run('claude', args, prompt);
     if (!sessionId) saveSession(id);

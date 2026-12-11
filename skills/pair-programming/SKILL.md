@@ -45,8 +45,11 @@ Before the first message:
    uncommitted changes, untracked and staged ones included, into it. It
    prints the worktree's path, its branch and what moved. If moving fails,
    the changes stay in the stash and the error says so. Run it again with
-   the same topic and it prints the same worktree.
-2. If it created one, tell the user the worktree's path and what moved.
+   the same topic and it prints the same worktree; it refuses if the main
+   checkout has new changes by then, so use a new topic for those.
+2. If it created one, tell the user the worktree's path, its branch and what
+   moved. The work now lives on that branch, not on the main checkout's
+   branch, so the user merges or pushes that branch when the task is done.
    Ignored files, such as `.env`, stay in the main checkout.
 3. Do all further work in the worktree: edit files by their absolute path
    inside it, run git as `git -C <worktree>`, and give other commands the
