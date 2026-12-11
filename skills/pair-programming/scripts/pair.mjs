@@ -59,9 +59,11 @@ if (topic === 'close') {
 }
 
 const sessionId = existsSync(idFile) ? readFileSync(idFile, 'utf8').trim() : null;
-// A session saved before topics were stored has no topic file; it is treated as a different topic.
-const sessionTopic = existsSync(topicFile) ? readFileSync(topicFile, 'utf8').trim() : '(unknown)';
-if (sessionId && sessionTopic !== topic) {
+if (sessionId && !existsSync(topicFile)) {
+    fail(`the open ${partner} session was saved without a topic. Run close first to start a new one.`);
+}
+const sessionTopic = sessionId ? readFileSync(topicFile, 'utf8').trim() : topic;
+if (sessionTopic !== topic) {
     fail(`the open ${partner} session is about "${sessionTopic}". Reuse that topic to continue it, `
         + `or run close first to start a new session for "${topic}".`);
 }
@@ -74,6 +76,7 @@ console.log(reply.trim());
 
 // Windows PowerShell 5.1 writes UTF-16LE with `>` and Out-File, and the ANSI code page with Set-Content.
 function readMessage(path) {
+    if (!existsSync(path)) fail(`message file not found: ${path}`);
     const bytes = readFileSync(path);
     if (bytes[0] === 0xff && bytes[1] === 0xfe) return bytes.subarray(2).toString('utf16le');
     try {
@@ -134,8 +137,9 @@ function run(command, args, input) {
     // A partner that exits before reading its prompt breaks the pipe; its exit code tells the reason.
     child.stdin.on('error', () => {});
     child.stdin.end(input);
-    // Its own process group no longer receives the driver's Ctrl-C or kill, so pass them on.
-    for (const signal of ['SIGINT', 'SIGTERM']) {
+    // Its own process group no longer receives the driver's Ctrl-C, kill or hang-up, so pass them on.
+    // A SIGKILL of this script cannot be passed on; the partner then runs until it finishes.
+    for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
         process.on(signal, () => {
             stopProcessTree(child.pid);
             process.exit(1);

@@ -1,7 +1,7 @@
 ---
 name: pair-programming
-description: Pair with the other coding agent - Claude Code pairs with Codex and Codex with Claude Code. You keep writing the code; the partner is a read-only navigator that checks plans and reviews changes in the same worktree. Its session stays open for the whole task, so it keeps its context between calls. Only when the user asks, for example /pair-programming review my plan, or /pair-programming close.
-argument-hint: "<what to ask the partner> | close"
+description: Pair with the other coding agent - Claude Code pairs with Codex and Codex with Claude Code. You keep writing the code; the partner is a read-only navigator in the same worktree. By default it checks your plan before you implement and reviews the change before you commit, in one session that keeps its context for the whole task. Only when the user asks - /pair-programming, /pair-programming <request>, or /pair-programming close.
+argument-hint: "[what to ask the partner] | close"
 disable-model-invocation: true
 allowed-tools: Bash(node "${CLAUDE_SKILL_DIR}/scripts/pair.mjs" *) PowerShell(node "${CLAUDE_SKILL_DIR}/scripts/pair.mjs" *)
 ---
@@ -14,24 +14,53 @@ navigator that reads this worktree but never changes it:
 - In Claude Code, the partner is `codex`.
 - In Codex, the partner is `claude`.
 
-`$ARGUMENTS` is what the user wants from the partner, such as "check my plan"
-or "review the change". `close` ends the partner's session.
+`$ARGUMENTS` decides what to do:
+
+- Empty: run the [default round](#default-round) for the task at hand.
+- `close`: [close](#close) the partner's session.
+- Anything else: send that request to the partner, such as "check my plan"
+  or "review the change".
 
 Talk to the partner only through `scripts/pair.mjs` in this skill's directory
 (in Claude Code: `${CLAUDE_SKILL_DIR}/scripts/pair.mjs`). Call it with
-`node` and the script's quoted absolute path, nothing else on the command line, so
-the allowlist matches.
+`node` and the script's quoted absolute path, nothing else on the command
+line, so the allowlist matches.
+
+## Worktree
+
+The partner works in the same worktree as you, and the script refuses the
+main checkout. The user invoking this skill is the go-ahead to create a
+worktree, so do not ask. If `git rev-parse --git-dir` and
+`git rev-parse --git-common-dir` print the same path, you are in the main
+checkout:
+
+1. Create a worktree on a new branch from HEAD: in Claude Code with the app's
+   worktree tool if it has one, otherwise
+   `git worktree add ../<repo>-<topic> -b <branch>`.
+2. Do all further work there. In Codex, run every later command in that
+   directory.
+3. Uncommitted changes in the main checkout do not move with it. Tell the
+   user which files stayed behind, then carry on.
+
+## Default round
+
+1. **Plan.** Work out the plan for the task and send it to the partner to
+   check. Revise the plan with what you agree with.
+2. **Implement** the revised plan.
+3. **Review.** Before committing, ask the partner to review the uncommitted
+   change against the plan. Fix what you agree with.
+4. **Close** the partner's session.
 
 ## Send a message
 
-1. The work must be in a git worktree; the script refuses the main checkout.
-   If it does, ask the user whether to create one.
-2. Write the message as UTF-8 to a new file in your temp or scratch
-   directory, or in the worktree if your sandbox allows nothing else. Say
-   what you want (check a plan, review uncommitted changes, answer a
-   question) and the goal behind it. The partner sees the same worktree, so
-   point at files and run no `git diff` for it.
-3. Run, with a timeout of 10 minutes:
+1. Write the message as UTF-8 to a new file in your temp or scratch
+   directory, or in the worktree if your sandbox allows nothing else. Use
+   your file-writing tool; in Windows PowerShell 5.1 never use `Set-Content`
+   without `-Encoding utf8`, which turns non-ASCII text into `?`. Say what
+   you want (check a plan, review uncommitted changes, answer a question) and
+   the goal behind it. The partner sees the same worktree, so point at files
+   and run no `git diff` for it.
+2. Run, with a timeout of 10 minutes:
 
    ```text
    node "<skill-dir>/scripts/pair.mjs" <partner> "<topic>" "<message-file>"
@@ -43,8 +72,8 @@ the allowlist matches.
    thread's title. Later calls resume that session, so keep the topic. A
    different topic is refused while a session is open: close it first.
 
-4. If you wrote the message file in the worktree, delete it.
-5. Read the reply. Apply what you agree with. For anything you reject, tell
+3. If you wrote the message file in the worktree, delete it.
+4. Read the reply. Apply what you agree with. For anything you reject, tell
    the user what and why. Do not argue back and forth: send at most one
    follow-up on a finding, then decide.
 
@@ -62,6 +91,6 @@ The next message starts a new partner session.
 
 Show the user its error. If the partner timed out or its session no longer
 exists, close and send again: the new session starts without the earlier
-context. Do not fall back to calling the partner's CLI
-directly: that skips the read-only mode, the shared session and the guard
-that stops the partner's session-start hook from rebasing this worktree.
+context. Do not fall back to calling the partner's CLI directly: that skips
+the read-only mode, the shared session and the guard that stops the
+partner's session-start hook from rebasing this worktree.
