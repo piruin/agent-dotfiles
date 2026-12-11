@@ -12,7 +12,8 @@ const USAGE = `usage: node pair.mjs <claude|codex> <topic> <message-file>
 
 // Below the driver's 10-minute tool timeout, so this script reports the timeout itself.
 // PAIR_TIMEOUT_SECONDS overrides it, to test the timeout path.
-const PARTNER_TIMEOUT_MS = Number(process.env.PAIR_TIMEOUT_SECONDS ?? 9 * 60) * 1000;
+const timeoutOverride = Number(process.env.PAIR_TIMEOUT_SECONDS);
+const PARTNER_TIMEOUT_MS = (timeoutOverride > 0 ? timeoutOverride : 9 * 60) * 1000;
 
 const NAVIGATOR_BRIEF = `You are the navigator in a pair-programming session. Another coding agent, the driver, \
 writes the code in this worktree and sends you plans to check and changes to review. This session stays open \
@@ -58,18 +59,29 @@ if (topic === 'close') {
 }
 
 const sessionId = existsSync(idFile) ? readFileSync(idFile, 'utf8').trim() : null;
-const sessionTopic = existsSync(topicFile) ? readFileSync(topicFile, 'utf8').trim() : topic;
+// A session saved before topics were stored has no topic file; it is treated as a different topic.
+const sessionTopic = existsSync(topicFile) ? readFileSync(topicFile, 'utf8').trim() : '(unknown)';
 if (sessionId && sessionTopic !== topic) {
     fail(`the open ${partner} session is about "${sessionTopic}". Reuse that topic to continue it, `
         + `or run close first to start a new session for "${topic}".`);
 }
 
-// Windows PowerShell 5.1 writes UTF-8 with a byte order mark.
-const message = readFileSync(messageFile, 'utf8').replace(/^\uFEFF/, '');
+const message = readMessage(messageFile);
 mkdirSync(pairDir, { recursive: true });
 const prompt = sessionId ? message : `PAIR: ${topic}\n\n${NAVIGATOR_BRIEF}\n\n${message}`;
 const reply = partner === 'claude' ? await askClaude(sessionId, prompt) : await askCodex(sessionId, prompt);
 console.log(reply.trim());
+
+// Windows PowerShell 5.1 writes UTF-16LE with `>` and Out-File, and the ANSI code page with Set-Content.
+function readMessage(path) {
+    const bytes = readFileSync(path);
+    if (bytes[0] === 0xff && bytes[1] === 0xfe) return bytes.subarray(2).toString('utf16le');
+    try {
+        return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    } catch {
+        fail(`${path} is neither UTF-8 nor UTF-16LE; write the message as UTF-8.`);
+    }
+}
 
 function saveSession(id) {
     writeFileSync(idFile, id);
@@ -119,7 +131,16 @@ function run(command, args, input) {
     let stderr = '';
     child.stdout.setEncoding('utf8').on('data', (chunk) => { stdout += chunk; });
     child.stderr.setEncoding('utf8').on('data', (chunk) => { stderr += chunk; });
+    // A partner that exits before reading its prompt breaks the pipe; its exit code tells the reason.
+    child.stdin.on('error', () => {});
     child.stdin.end(input);
+    // Its own process group no longer receives the driver's Ctrl-C or kill, so pass them on.
+    for (const signal of ['SIGINT', 'SIGTERM']) {
+        process.on(signal, () => {
+            stopProcessTree(child.pid);
+            process.exit(1);
+        });
+    }
 
     let timedOut = false;
     const timer = setTimeout(() => {
@@ -129,13 +150,13 @@ function run(command, args, input) {
 
     return new Promise((resolveReply) => {
         child.on('error', (error) => fail(`could not start ${command}: ${error.message}`));
-        child.on('close', (code) => {
+        child.on('close', (code, signal) => {
             clearTimeout(timer);
             if (timedOut) {
                 fail(`${command} did not answer within ${PARTNER_TIMEOUT_MS / 1000} seconds and was stopped. `
                     + 'Its session may lack this message; send it again or run close.');
             }
-            if (code !== 0) fail(`${command} exited with ${code}:\n${stderr}${stdout}`);
+            if (code !== 0) fail(`${command} exited with ${code ?? signal}:\n${stderr}${stdout}`);
             resolveReply(stdout);
         });
     });

@@ -43,7 +43,7 @@ the allowlist matches.
    thread's title. Later calls resume that session, so keep the topic. A
    different topic is refused while a session is open: close it first.
 
-4. Delete the message file you wrote.
+4. If you wrote the message file in the worktree, delete it.
 5. Read the reply. Apply what you agree with. For anything you reject, tell
    the user what and why. Do not argue back and forth: send at most one
    follow-up on a finding, then decide.
