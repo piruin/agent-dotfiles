@@ -45,9 +45,20 @@ const closing = rawTopic === 'close';
 const topic = cleanTopic(closing ? messageFile : rawTopic);
 if (process.env.PAIR_ROLE) fail('this session is itself a pair partner and does not call another one.');
 
+// Codex runs this script outside its sandbox, while the sandboxed driver can write repository config and
+// hooks. Git runs commands named there, so the ones a status, diff, stash or worktree add would trigger
+// are forced off for every git this script and its partner run. Environment config overrides the repository's.
+const forcedGitConfig = { 'core.fsmonitor': 'false', 'core.hooksPath': devNull, 'diff.external': '' };
+Object.entries(forcedGitConfig).forEach(([key, value], index) => {
+    process.env[`GIT_CONFIG_KEY_${index}`] = key;
+    process.env[`GIT_CONFIG_VALUE_${index}`] = value;
+});
+process.env.GIT_CONFIG_COUNT = String(Object.keys(forcedGitConfig).length);
+
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
 const commonDir = resolve(git('rev-parse', '--path-format=absolute', '--git-common-dir'));
 const inMainCheckout = resolve(git('rev-parse', '--absolute-git-dir')) === commonDir;
+assertOrdinaryRepository();
 // Maps a task's topic to its worktree, so a driver that stays in the main checkout reaches the worktree.
 const worktreeIndexDir = join(commonDir, 'pair-worktrees');
 
@@ -130,8 +141,13 @@ function moveIntoWorktree() {
     let name = slug;
     for (let n = 2; existsSync(join(worktreesDir, name)) || branchExists(`pair/${name}`); n++) name = `${slug}-${n}`;
     const path = join(worktreesDir, name);
-    // Hooks are off: Codex runs this script outside its sandbox, and a hook is often a tracked, writable file.
-    git('-c', `core.hooksPath=${devNull}`, 'worktree', 'add', path, '-b', `pair/${name}`);
+    git('worktree', 'add', path, '-b', `pair/${name}`);
+    // .worktrees could have been swapped for a link between the check above and the add.
+    if (!realpathSync(path).startsWith(realpathSync(worktreesDir) + sep)
+        || lstatSync(worktreesDir).isSymbolicLink()) {
+        spawnSync('git', ['worktree', 'remove', '--force', path]);
+        fail(`${worktreesDir} changed while the worktree was being created; removed it and stopped.`);
+    }
 
     if (changes) moveChanges(path);
     // Recorded only once the move worked, so a failed move is not mistaken for a finished one on a re-run.
@@ -179,6 +195,22 @@ function indexedWorktree(taskTopic) {
     }
     assertInsideRepository(path);
     return path;
+}
+
+// The driver chooses the folder this script runs in, and Codex's sandbox does not protect a .git folder
+// below its start folder. So the repository must look like an ordinary checkout: a real .git folder next
+// to the working tree, not inside another repository.
+function assertOrdinaryRepository() {
+    const repositoryRoot = resolve(commonDir, '..');
+    const gitFolder = lstatSync(commonDir);
+    const outer = spawnSync('git', ['-C', dirname(repositoryRoot), 'rev-parse', '--is-inside-work-tree'],
+        { encoding: 'utf8' });
+    if (basename(commonDir) !== '.git' || gitFolder.isSymbolicLink() || !gitFolder.isDirectory()
+        || (inMainCheckout && resolve(git('rev-parse', '--show-toplevel')) !== repositoryRoot)
+        || outer.stdout.trim() === 'true') {
+        fail(`${repositoryRoot} is not an ordinary checkout (its .git is out of place, or it sits inside `
+            + 'another repository); pair-programming does not run there.');
+    }
 }
 
 // Codex runs this script outside its sandbox, but the sandboxed driver can write anything under
@@ -273,7 +305,14 @@ function run(command, args, input) {
         shell: onWindows,
         // Its own process group on Linux and macOS, so a timeout can stop everything it started.
         detached: !onWindows,
-        env: { ...process.env, PAIR_ROLE: 'navigator', GIT_DIR: gitDir, GIT_WORK_TREE: worktreeRoot },
+        env: {
+            ...process.env,
+            PAIR_ROLE: 'navigator',
+            GIT_DIR: gitDir,
+            GIT_WORK_TREE: worktreeRoot,
+            // cmd.exe otherwise runs a claude.bat or codex.cmd the driver planted in the worktree.
+            NoDefaultCurrentDirectoryInExePath: '1',
+        },
     });
     let stdout = '';
     let stderr = '';
