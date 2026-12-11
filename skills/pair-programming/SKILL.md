@@ -3,7 +3,7 @@ name: pair-programming
 description: Pair with the other coding agent - Claude Code pairs with Codex and Codex with Claude Code. You keep writing the code; the partner is a read-only navigator in the same worktree. By default it checks your plan before you implement and reviews the change before you commit, in one session that keeps its context for the whole task. Only when the user asks - /pair-programming, /pair-programming <request>, or /pair-programming close.
 argument-hint: "[what to ask the partner] | close"
 disable-model-invocation: true
-allowed-tools: Bash(node "${CLAUDE_SKILL_DIR}/scripts/pair.mjs" *) PowerShell(node "${CLAUDE_SKILL_DIR}/scripts/pair.mjs" *) Bash(git worktree add *) PowerShell(git worktree add *) Bash(git stash push *) PowerShell(git stash push *) Bash(git stash pop) PowerShell(git stash pop)
+allowed-tools: Bash(node "${CLAUDE_SKILL_DIR}/scripts/pair.mjs" *) PowerShell(node "${CLAUDE_SKILL_DIR}/scripts/pair.mjs" *)
 ---
 
 # Pair programming
@@ -29,33 +29,36 @@ line, so the allowlist matches.
 
 ## Worktree
 
-The partner works in the same worktree as you, and the script refuses the
-main checkout. Before sending a message, check where you are:
+The partner works in a worktree, never the main checkout. The user invoking
+this skill is the go-ahead to move the task into a worktree, so do not ask.
+Before the first message:
 
-```text
-git rev-parse --path-format=absolute --git-dir --git-common-dir
-```
+1. Run:
 
-If both lines are the same path, you are in the main checkout. The user
-invoking this skill is the go-ahead to move the task into a worktree, so do
-not ask. From the main checkout's root (`git rev-parse --show-toplevel`):
+   ```text
+   node "<skill-dir>/scripts/pair.mjs" worktree "<topic>"
+   ```
 
-1. If `<root>/.worktrees/.gitignore` does not exist, create it containing
-   `*`, so git ignores the folder.
-2. If `git status --porcelain` lists anything, run
-   `git stash push -u -m "pair-programming: <topic>"`. The task's work in
-   progress moves with you instead of staying behind.
-3. `git worktree add "<root>/.worktrees/<topic>" -b pair/<topic>`, with the
-   topic in lowercase and hyphens.
-4. If you stashed, run `git stash pop` in the new worktree.
-5. Tell the user the worktree's path, and which changes moved into it.
-6. Do all further work in the worktree. In Claude Code, enter it with the
-   app's worktree tool if it can open an existing worktree. In Codex, run
-   every command with the worktree as its working directory, and edit files
-   by their absolute path inside it.
+   Already in a worktree, it prints that worktree's path and changes
+   nothing. In the main checkout, it creates a worktree on a new branch under
+   the repository's `.worktrees/` folder, which git ignores, then moves any
+   uncommitted changes, untracked and staged ones included, into it. It
+   prints the worktree's path, its branch and what moved. If moving fails,
+   the changes stay in the stash and the error says so. Run it again with
+   the same topic and it prints the same worktree.
+2. If it created one, tell the user the worktree's path and what moved.
+   Ignored files, such as `.env`, stay in the main checkout.
+3. Do all further work in the worktree: edit files by their absolute path
+   inside it, run git as `git -C <worktree>`, and give other commands the
+   worktree as their working directory where your tool allows it. You may
+   stay in the main checkout yourself; changing your session's directory
+   would need the user's approval. From the main checkout the script finds
+   the worktree by its topic, so pass the same topic on every call.
 
-The worktree sits inside the repository so that Codex's sandbox, which
-allows writes only under the folder Codex started in, can edit it.
+The worktree sits inside the repository because Codex's sandbox allows
+writes only under the folder Codex started in. If Codex started in a
+subfolder of the repository, it cannot write to the worktree: tell the user
+to start Codex from the repository root.
 
 ## Default round
 
@@ -99,10 +102,11 @@ allows writes only under the folder Codex started in, can edit it.
 When the task is done, or the user passes `close`:
 
 ```text
-node "<skill-dir>/scripts/pair.mjs" <partner> close
+node "<skill-dir>/scripts/pair.mjs" <partner> close "<topic>"
 ```
 
-The next message starts a new partner session.
+The next message starts a new partner session. The worktree and its branch
+stay; they hold the task's work.
 
 ## If the script fails
 

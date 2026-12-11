@@ -1,14 +1,17 @@
 #!/usr/bin/env node
-// Sends one message to the partner agent of a pair-programming session and prints its reply.
+// Sends one message to the partner agent of a pair-programming session and prints its reply,
+// or moves the task into the worktree that the driver and partner share.
 // The partner's session id is kept per worktree, so every call resumes the same conversation
 // instead of starting a new one that has to read the repository again.
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { devNull } from 'node:os';
 import { join, resolve } from 'node:path';
 
 const USAGE = `usage: node pair.mjs <claude|codex> <topic> <message-file>
-       node pair.mjs <claude|codex> close`;
+       node pair.mjs <claude|codex> close [topic]
+       node pair.mjs worktree <topic>`;
 
 // Below the driver's 10-minute tool timeout, so this script reports the timeout itself.
 // PAIR_TIMEOUT_SECONDS overrides it, to test the timeout path.
@@ -32,27 +35,37 @@ function fail(message) {
     process.exit(1);
 }
 
-const [partner, rawTopic, messageFile] = process.argv.slice(2);
 // The topic reaches cmd.exe on Windows, where % expands variables and a trailing \ escapes the quote.
-const topic = rawTopic?.replace(/[%"\\]/g, '').trim();
-if (!['claude', 'codex'].includes(partner) || !topic || (topic !== 'close' && !messageFile)) fail(USAGE);
+const cleanTopic = (text) => text?.replace(/[%"\\]/g, '').trim();
+const [command, rawTopic, messageFile] = process.argv.slice(2);
+const closing = rawTopic === 'close';
+const topic = cleanTopic(closing ? messageFile : rawTopic);
 if (process.env.PAIR_ROLE) fail('this session is itself a pair partner and does not call another one.');
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
-const gitDir = resolve(git('rev-parse', '--absolute-git-dir'));
 const commonDir = resolve(git('rev-parse', '--path-format=absolute', '--git-common-dir'));
-// Claude finds a session by the directory it started in, so every call runs from the worktree root.
-const worktreeRoot = git('rev-parse', '--show-toplevel');
-if (gitDir === commonDir) {
-    fail('run this in a git worktree, not the main checkout: git worktree add ../<name> -b <branch>');
+const inMainCheckout = resolve(git('rev-parse', '--absolute-git-dir')) === commonDir;
+// Maps a task's topic to its worktree, so a driver that stays in the main checkout reaches the worktree.
+const worktreeIndexDir = join(commonDir, 'pair-worktrees');
+
+if (command === 'worktree') {
+    if (!topic) fail(USAGE);
+    moveIntoWorktree();
+    process.exit(0);
 }
+
+const partner = command;
+if (!['claude', 'codex'].includes(partner) || (!closing && (!topic || !messageFile))) fail(USAGE);
+// Claude finds a session by the directory it started in, so every call runs from the worktree root.
+const worktreeRoot = inMainCheckout ? indexedWorktree(topic) : git('rev-parse', '--show-toplevel');
+const gitDir = resolve(git('-C', worktreeRoot, 'rev-parse', '--absolute-git-dir'));
 
 const pairDir = join(gitDir, 'pair');
 const idFile = join(pairDir, `${partner}.id`);
 const topicFile = join(pairDir, `${partner}.topic`);
 const codexReplyFile = join(pairDir, 'codex-reply.md');
 
-if (topic === 'close') {
+if (closing) {
     for (const file of [idFile, topicFile, codexReplyFile]) rmSync(file, { force: true });
     console.log(`pair: closed the ${partner} session.`);
     process.exit(0);
@@ -73,6 +86,66 @@ mkdirSync(pairDir, { recursive: true });
 const prompt = sessionId ? message : `PAIR: ${topic}\n\n${NAVIGATOR_BRIEF}\n\n${message}`;
 const reply = partner === 'claude' ? await askClaude(sessionId, prompt) : await askCodex(sessionId, prompt);
 console.log(reply.trim());
+
+// Moves the task from the main checkout into a new worktree under .worktrees/, inside the repository
+// so that Codex's sandbox can write there. The worktree is added before anything is stashed, so a
+// failed add leaves the user's changes where they were.
+function moveIntoWorktree() {
+    if (!inMainCheckout) {
+        console.log(`worktree: ${git('rev-parse', '--show-toplevel')}\nalready in a worktree; nothing moved`);
+        return;
+    }
+    const indexFile = join(worktreeIndexDir, topicSlug(topic));
+    if (existsSync(indexFile) && existsSync(readFileSync(indexFile, 'utf8'))) {
+        console.log(`worktree: ${readFileSync(indexFile, 'utf8')}\nthis topic already has a worktree; nothing moved`);
+        return;
+    }
+    const worktreesDir = join(git('rev-parse', '--show-toplevel'), '.worktrees');
+    mkdirSync(worktreesDir, { recursive: true });
+    const ignoreFile = join(worktreesDir, '.gitignore');
+    if (!existsSync(ignoreFile)) writeFileSync(ignoreFile, '*\n');
+
+    const slug = topicSlug(topic);
+    let name = slug;
+    for (let n = 2; existsSync(join(worktreesDir, name)) || branchExists(`pair/${name}`); n++) name = `${slug}-${n}`;
+    const path = join(worktreesDir, name);
+    // Hooks are off: Codex runs this script outside its sandbox, and a hook is often a tracked, writable file.
+    git('-c', `core.hooksPath=${devNull}`, 'worktree', 'add', path, '-b', `pair/${name}`);
+    mkdirSync(worktreeIndexDir, { recursive: true });
+    writeFileSync(indexFile, path);
+
+    const changes = execFileSync('git', ['status', '--porcelain'], { encoding: 'utf8' });
+    if (changes) {
+        git('stash', 'push', '--include-untracked', '-m', `pair-programming: ${topic}`);
+        const pop = spawnSync('git', ['-C', path, 'stash', 'pop', '--index'], { encoding: 'utf8' });
+        if (pop.status !== 0) {
+            fail(`created ${path}, but moving the changes into it failed. They are kept in the stash `
+                + `(git stash list):\n${pop.stderr}`);
+        }
+    }
+    console.log(`worktree: ${path}\nbranch: pair/${name}`);
+    if (changes) console.log(`moved from the main checkout:\n${changes.trimEnd()}`);
+}
+
+// A topic with no ASCII letters or digits, such as Thai, gets a hash so that two such topics differ.
+function topicSlug(text) {
+    const ascii = text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    return ascii || `task-${createHash('sha1').update(text).digest('hex').slice(0, 8)}`;
+}
+
+function indexedWorktree(taskTopic) {
+    const indexFile = taskTopic && join(worktreeIndexDir, topicSlug(taskTopic));
+    const path = indexFile && existsSync(indexFile) ? readFileSync(indexFile, 'utf8') : null;
+    if (!path || !existsSync(path)) {
+        fail(`no worktree for "${taskTopic ?? ''}". Run this inside the task's worktree, `
+            + 'or create one first with: node pair.mjs worktree <topic>');
+    }
+    return path;
+}
+
+function branchExists(branch) {
+    return spawnSync('git', ['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`]).status === 0;
+}
 
 // Windows PowerShell 5.1 writes UTF-16LE with `>` and Out-File, and the ANSI code page with Set-Content.
 function readMessage(path) {

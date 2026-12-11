@@ -5,19 +5,5 @@
 prefix_rule(
     pattern = ["node", ["{{SCRIPT}}", "{{SCRIPT_BACKSLASH}}"]],
     decision = "allow",
-    justification = "pair-programming skill: sends a message to the partner agent's read-only session",
-)
-
-# Moving a task into a worktree writes under .git, which Codex's sandbox protects.
-# These apply in every Codex session, not only while the skill runs.
-prefix_rule(
-    pattern = ["git", "worktree", "add"],
-    decision = "allow",
-    justification = "pair-programming skill: creates the worktree the partner shares",
-)
-prefix_rule(
-    pattern = ["git", "stash", ["push", "pop"]],
-    decision = "allow",
-    justification = "pair-programming skill: moves work in progress into the new worktree",
-    not_match = ["git stash drop", "git stash clear"],
+    justification = "pair-programming skill: talks to the partner agent and creates the shared worktree",
 )
