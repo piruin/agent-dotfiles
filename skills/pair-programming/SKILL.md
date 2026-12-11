@@ -26,23 +26,25 @@ the allowlist matches.
 
 1. The work must be in a git worktree; the script refuses the main checkout.
    If it does, ask the user whether to create one.
-2. Write the message to a new file in your temp or scratch directory, or in
-   the worktree if your sandbox allows nothing else. The script deletes it
-   after sending. Say what you want (check a plan, review
-   uncommitted changes, answer a question) and the goal behind it. The partner
-   sees the same worktree, so point at files and run no `git diff` for it.
+2. Write the message as UTF-8 to a new file in your temp or scratch
+   directory, or in the worktree if your sandbox allows nothing else. Say
+   what you want (check a plan, review uncommitted changes, answer a
+   question) and the goal behind it. The partner sees the same worktree, so
+   point at files and run no `git diff` for it.
 3. Run, with a timeout of 10 minutes:
 
    ```text
-   node "<skill-dir>/scripts/pair.mjs" <partner> "<topic>" <message-file>
+   node "<skill-dir>/scripts/pair.mjs" <partner> "<topic>" "<message-file>"
    ```
 
    `<topic>` is a short title for the task, without `%`, `"` or `\`.
    The first call names the partner's session `PAIR: <topic>`; Codex has no
    name flag, so there the first message starts with it and becomes the
-   thread's title. Later calls resume that session, so keep the topic.
+   thread's title. Later calls resume that session, so keep the topic. A
+   different topic is refused while a session is open: close it first.
 
-4. Read the reply. Apply what you agree with. For anything you reject, tell
+4. Delete the message file you wrote.
+5. Read the reply. Apply what you agree with. For anything you reject, tell
    the user what and why. Do not argue back and forth: send at most one
    follow-up on a finding, then decide.
 
@@ -58,6 +60,8 @@ The next message starts a new partner session.
 
 ## If the script fails
 
-Show the user its error. Do not fall back to calling the partner's CLI
+Show the user its error. If the partner timed out or its session no longer
+exists, close and send again: the new session starts without the earlier
+context. Do not fall back to calling the partner's CLI
 directly: that skips the read-only mode, the shared session and the guard
 that stops the partner's session-start hook from rebasing this worktree.

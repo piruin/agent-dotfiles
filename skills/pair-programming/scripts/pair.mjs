@@ -2,13 +2,17 @@
 // Sends one message to the partner agent of a pair-programming session and prints its reply.
 // The partner's session id is kept per worktree, so every call resumes the same conversation
 // instead of starting a new one that has to read the repository again.
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const USAGE = `usage: node pair.mjs <claude|codex> <topic> <message-file>
        node pair.mjs <claude|codex> close`;
+
+// Below the driver's 10-minute tool timeout, so this script reports the timeout itself.
+// PAIR_TIMEOUT_SECONDS overrides it, to test the timeout path.
+const PARTNER_TIMEOUT_MS = Number(process.env.PAIR_TIMEOUT_SECONDS ?? 9 * 60) * 1000;
 
 const NAVIGATOR_BRIEF = `You are the navigator in a pair-programming session. Another coding agent, the driver, \
 writes the code in this worktree and sends you plans to check and changes to review. This session stays open \
@@ -44,24 +48,35 @@ if (gitDir === commonDir) {
 
 const pairDir = join(gitDir, 'pair');
 const idFile = join(pairDir, `${partner}.id`);
+const topicFile = join(pairDir, `${partner}.topic`);
 const codexReplyFile = join(pairDir, 'codex-reply.md');
 
 if (topic === 'close') {
-    rmSync(idFile, { force: true });
-    if (partner === 'codex') rmSync(codexReplyFile, { force: true });
+    for (const file of [idFile, topicFile, codexReplyFile]) rmSync(file, { force: true });
     console.log(`pair: closed the ${partner} session.`);
     process.exit(0);
 }
 
-const message = readFileSync(messageFile, 'utf8');
-mkdirSync(pairDir, { recursive: true });
 const sessionId = existsSync(idFile) ? readFileSync(idFile, 'utf8').trim() : null;
+const sessionTopic = existsSync(topicFile) ? readFileSync(topicFile, 'utf8').trim() : topic;
+if (sessionId && sessionTopic !== topic) {
+    fail(`the open ${partner} session is about "${sessionTopic}". Reuse that topic to continue it, `
+        + `or run close first to start a new session for "${topic}".`);
+}
+
+// Windows PowerShell 5.1 writes UTF-8 with a byte order mark.
+const message = readFileSync(messageFile, 'utf8').replace(/^\uFEFF/, '');
+mkdirSync(pairDir, { recursive: true });
 const prompt = sessionId ? message : `PAIR: ${topic}\n\n${NAVIGATOR_BRIEF}\n\n${message}`;
-const reply = partner === 'claude' ? askClaude(sessionId, prompt) : askCodex(sessionId, prompt);
-rmSync(messageFile);
+const reply = partner === 'claude' ? await askClaude(sessionId, prompt) : await askCodex(sessionId, prompt);
 console.log(reply.trim());
 
-function askClaude(sessionId, prompt) {
+function saveSession(id) {
+    writeFileSync(idFile, id);
+    writeFileSync(topicFile, topic);
+}
+
+async function askClaude(sessionId, prompt) {
     const id = sessionId ?? randomUUID();
     // Nobody can answer a permission prompt in -p, so the read-only git commands a review needs are allowed up front.
     const readOnlyTools = ['Read', 'Grep', 'Glob', ...['status', 'diff', 'log', 'show']
@@ -69,22 +84,22 @@ function askClaude(sessionId, prompt) {
     const args = ['-p', sessionId ? '--resume' : '--session-id', id,
         '--permission-mode', 'plan', '--allowedTools', readOnlyTools.join(',')];
     if (!sessionId) args.push('--name', `PAIR: ${topic}`);
-    const reply = run('claude', args, prompt);
-    if (!sessionId) writeFileSync(idFile, id);
+    const reply = await run('claude', args, prompt);
+    if (!sessionId) saveSession(id);
     return reply;
 }
 
-function askCodex(sessionId, prompt) {
+async function askCodex(sessionId, prompt) {
     const output = ['--json', '-o', codexReplyFile];
     const args = sessionId
         ? ['exec', 'resume', '-c', 'sandbox_mode=read-only', ...output, sessionId, '-']
         : ['exec', '-s', 'read-only', ...output, '-'];
     rmSync(codexReplyFile, { force: true });
-    const events = run('codex', args, prompt);
+    const events = await run('codex', args, prompt);
     if (!sessionId) {
         const threadId = events.match(/"thread_id":"([^"]+)"/)?.[1];
         if (!threadId) fail(`codex printed no thread_id, so the session cannot be resumed:\n${events}`);
-        writeFileSync(idFile, threadId);
+        saveSession(threadId);
     }
     return readFileSync(codexReplyFile, 'utf8');
 }
@@ -93,17 +108,48 @@ function run(command, args, input) {
     // On Windows, codex is an npm .cmd/.ps1 shim that Node can only start through a shell.
     const onWindows = process.platform === 'win32';
     const commandLine = [command, ...args.map((arg) => `"${arg.replaceAll('"', "'")}"`)].join(' ');
-    const result = spawnSync(onWindows ? commandLine : command, onWindows ? [] : args, {
-        input,
+    const child = spawn(onWindows ? commandLine : command, onWindows ? [] : args, {
         cwd: worktreeRoot,
-        encoding: 'utf8',
         shell: onWindows,
-        maxBuffer: 64 * 1024 * 1024,
-        // Ends the partner before the driver's 10-minute tool timeout kills this script and orphans it.
-        timeout: 9 * 60 * 1000,
+        // Its own process group on Linux and macOS, so a timeout can stop everything it started.
+        detached: !onWindows,
         env: { ...process.env, PAIR_ROLE: 'navigator' },
     });
-    if (result.error) fail(`could not start ${command}: ${result.error.message}`);
-    if (result.status !== 0) fail(`${command} exited with ${result.status}:\n${result.stderr}${result.stdout}`);
-    return result.stdout;
+    let stdout = '';
+    let stderr = '';
+    child.stdout.setEncoding('utf8').on('data', (chunk) => { stdout += chunk; });
+    child.stderr.setEncoding('utf8').on('data', (chunk) => { stderr += chunk; });
+    child.stdin.end(input);
+
+    let timedOut = false;
+    const timer = setTimeout(() => {
+        timedOut = true;
+        stopProcessTree(child.pid);
+    }, PARTNER_TIMEOUT_MS);
+
+    return new Promise((resolveReply) => {
+        child.on('error', (error) => fail(`could not start ${command}: ${error.message}`));
+        child.on('close', (code) => {
+            clearTimeout(timer);
+            if (timedOut) {
+                fail(`${command} did not answer within ${PARTNER_TIMEOUT_MS / 1000} seconds and was stopped. `
+                    + 'Its session may lack this message; send it again or run close.');
+            }
+            if (code !== 0) fail(`${command} exited with ${code}:\n${stderr}${stdout}`);
+            resolveReply(stdout);
+        });
+    });
+}
+
+// Killing only the direct child would leave the partner running: on Windows the child is the shell.
+function stopProcessTree(pid) {
+    if (process.platform === 'win32') {
+        spawnSync('taskkill', ['/pid', String(pid), '/T', '/F']);
+        return;
+    }
+    try {
+        process.kill(-pid, 'SIGKILL');
+    } catch (error) {
+        if (error.code !== 'ESRCH') throw error;
+    }
 }
