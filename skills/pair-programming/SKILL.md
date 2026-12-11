@@ -109,7 +109,8 @@ node "<skill-dir>/scripts/pair.mjs" <partner> close "<topic>"
 ```
 
 The next message starts a new partner session. The worktree and its branch
-stay; they hold the task's work.
+stay; they hold the task's work. Closing also releases the topic, so a later
+task with the same topic gets a worktree of its own.
 
 ## If the script fails
 

@@ -5,9 +5,11 @@
 // instead of starting a new one that has to read the repository again.
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+    existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync,
+} from 'node:fs';
 import { devNull } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 
 const USAGE = `usage: node pair.mjs <claude|codex> <topic> <message-file>
        node pair.mjs <claude|codex> close [topic]
@@ -35,8 +37,9 @@ function fail(message) {
     process.exit(1);
 }
 
-// The topic reaches cmd.exe on Windows, where % expands variables and a trailing \ escapes the quote.
-const cleanTopic = (text) => text?.replace(/[%"\\]/g, '').trim();
+// The topic reaches cmd.exe on Windows, where % expands variables, a trailing \ escapes the quote
+// and a line break ends the command line.
+const cleanTopic = (text) => text?.replace(/[%"\\\x00-\x1f]/g, '').trim();
 const [command, rawTopic, messageFile] = process.argv.slice(2);
 const closing = rawTopic === 'close';
 const topic = cleanTopic(closing ? messageFile : rawTopic);
@@ -56,9 +59,13 @@ if (command === 'worktree') {
 
 const partner = command;
 if (!['claude', 'codex'].includes(partner) || (!closing && (!topic || !messageFile))) fail(USAGE);
+if (closing && inMainCheckout && !(topic && existsSync(join(worktreeIndexDir, topicSlug(topic))))) {
+    console.log(`pair: no open worktree for "${topic ?? ''}"; nothing to close.`);
+    process.exit(0);
+}
 // Claude finds a session by the directory it started in, so every call runs from the worktree root.
 const worktreeRoot = inMainCheckout ? indexedWorktree(topic) : git('rev-parse', '--show-toplevel');
-const gitDir = resolve(git('-C', worktreeRoot, 'rev-parse', '--absolute-git-dir'));
+const gitDir = worktreeGitDir(worktreeRoot);
 
 const pairDir = join(gitDir, 'pair');
 const idFile = join(pairDir, `${partner}.id`);
@@ -67,6 +74,9 @@ const codexReplyFile = join(pairDir, 'codex-reply.md');
 
 if (closing) {
     for (const file of [idFile, topicFile, codexReplyFile]) rmSync(file, { force: true });
+    // A later task with the same topic then gets a worktree of its own instead of this one.
+    const indexFile = topic && join(worktreeIndexDir, topicSlug(topic));
+    if (indexFile && existsSync(indexFile) && readFileSync(indexFile, 'utf8') === worktreeRoot) rmSync(indexFile);
     console.log(`pair: closed the ${partner} session.`);
     process.exit(0);
 }
@@ -108,8 +118,13 @@ function moveIntoWorktree() {
     }
     const worktreesDir = join(git('rev-parse', '--show-toplevel'), '.worktrees');
     mkdirSync(worktreesDir, { recursive: true });
-    const ignoreFile = join(worktreesDir, '.gitignore');
-    if (!existsSync(ignoreFile)) writeFileSync(ignoreFile, '*\n');
+    assertInsideRepository(worktreesDir);
+    try {
+        // wx never follows an existing link, so it cannot overwrite a file outside the repository.
+        writeFileSync(join(worktreesDir, '.gitignore'), '*\n', { flag: 'wx' });
+    } catch (error) {
+        if (error.code !== 'EEXIST') throw error;
+    }
 
     const slug = topicSlug(topic);
     let name = slug;
@@ -126,7 +141,6 @@ function moveIntoWorktree() {
     if (changes) console.log(`moved from the main checkout:\n${changes.trimEnd()}`);
 }
 
-// A topic with no ASCII letters or digits, such as Thai, gets a hash so that two such topics differ.
 // The stash list is shared by all worktrees, so the move applies the exact stash it created
 // instead of whichever entry is newest.
 function moveChanges(path) {
@@ -143,12 +157,14 @@ function moveChanges(path) {
     const apply = spawnSync('git', ['-C', path, 'stash', 'apply', '--index', created], { encoding: 'utf8' });
     if (apply.status !== 0) {
         fail(`created ${path}, but moving the changes into it failed. They are kept in the stash as `
-            + `${created} (git stash list):\n${apply.stderr}`);
+            + `${created} (git stash list). Remove the half-made worktree with `
+            + `git worktree remove --force "${path}" before trying again:\n${apply.stderr}`);
     }
     const entry = git('stash', 'list', '--format=%gd %H').split('\n').find((line) => line.endsWith(created));
     if (entry) git('stash', 'drop', entry.split(' ')[0]);
 }
 
+// A topic with no ASCII letters or digits, such as Thai, gets a hash so that two such topics differ.
 function topicSlug(text) {
     const ascii = text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     return ascii || `task-${createHash('sha1').update(text).digest('hex').slice(0, 8)}`;
@@ -161,7 +177,40 @@ function indexedWorktree(taskTopic) {
         fail(`no worktree for "${taskTopic ?? ''}". Run this inside the task's worktree, `
             + 'or create one first with: node pair.mjs worktree <topic>');
     }
+    assertInsideRepository(path);
     return path;
+}
+
+// Codex runs this script outside its sandbox, but the sandboxed driver can write anything under
+// .worktrees/. A link there must not lead this script, or the partner it starts, outside the repository.
+function assertInsideRepository(path) {
+    const repositoryRoot = realpathSync(resolve(commonDir, '..'));
+    const worktreesDir = join(repositoryRoot, '.worktrees');
+    const real = realpathSync(path);
+    if (lstatSync(join(repositoryRoot, '.worktrees')).isSymbolicLink()
+        || (real !== worktreesDir && !real.startsWith(worktreesDir + sep))) {
+        fail(`${path} resolves to ${real}, outside ${worktreesDir}; refusing to use it.`);
+    }
+}
+
+// The worktree's .git file can be rewritten from inside the worktree to point at a git directory whose
+// config runs commands. The git directory is therefore taken from the main repository's own list of
+// worktrees, and pinned for the partner through GIT_DIR.
+function worktreeGitDir(root) {
+    // Run from inside the worktree, even commonDir comes from that .git file, so for a worktree this
+    // script made it must be the .git folder next to .worktrees/.
+    const madeHere = basename(dirname(resolve(root))) === '.worktrees';
+    if (madeHere && resolve(dirname(dirname(resolve(root))), '.git') !== commonDir) {
+        fail(`${root}/.git does not lead back to its repository; refusing to use it.`);
+    }
+    const worktreesAdmin = join(commonDir, 'worktrees');
+    const dotGit = resolve(root, '.git');
+    const name = existsSync(worktreesAdmin) && readdirSync(worktreesAdmin).find((entry) => {
+        const gitdirFile = join(worktreesAdmin, entry, 'gitdir');
+        return existsSync(gitdirFile) && resolve(readFileSync(gitdirFile, 'utf8').trim()) === dotGit;
+    });
+    if (!name) fail(`${root} is not a worktree of ${resolve(commonDir, '..')}.`);
+    return join(worktreesAdmin, name);
 }
 
 function branchExists(branch) {
@@ -187,13 +236,12 @@ function saveSession(id) {
 
 async function askClaude(sessionId, prompt) {
     const id = sessionId ?? randomUUID();
-    // Nobody can answer a permission prompt in -p, so the read-only git commands a review needs are allowed up front.
-    const readOnlyTools = ['Read', 'Grep', 'Glob', ...['status', 'diff', 'log', 'show']
-        .flatMap((sub) => [`Bash(git ${sub}:*)`, `PowerShell(git ${sub}:*)`])];
+    // Claude Code's own read-only check already lets git status, diff and log run and checks their flags.
+    // Allowing git commands by prefix would also allow --output=<file>, which writes anywhere.
     // The worktree's own .claude settings and .mcp.json are skipped: a sandboxed Codex driver can write them,
     // and this partner runs outside that sandbox.
     const args = ['-p', sessionId ? '--resume' : '--session-id', id,
-        '--permission-mode', 'plan', '--allowedTools', readOnlyTools.join(','),
+        '--permission-mode', 'plan', '--allowedTools', 'Read,Grep,Glob',
         '--setting-sources', 'user', '--strict-mcp-config'];
     if (!sessionId) args.push('--name', `PAIR: ${topic}`);
     const reply = await run('claude', args, prompt);
@@ -225,7 +273,7 @@ function run(command, args, input) {
         shell: onWindows,
         // Its own process group on Linux and macOS, so a timeout can stop everything it started.
         detached: !onWindows,
-        env: { ...process.env, PAIR_ROLE: 'navigator' },
+        env: { ...process.env, PAIR_ROLE: 'navigator', GIT_DIR: gitDir, GIT_WORK_TREE: worktreeRoot },
     });
     let stdout = '';
     let stderr = '';
