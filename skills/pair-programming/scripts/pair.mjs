@@ -55,6 +55,8 @@ Object.entries(forcedGitConfig).forEach(([key, value], index) => {
     process.env[`GIT_CONFIG_VALUE_${index}`] = value;
 });
 process.env.GIT_CONFIG_COUNT = String(Object.keys(forcedGitConfig).length);
+// A partial clone fetches missing objects on git show or log, running ssh, proxy or credential programs.
+process.env.GIT_NO_LAZY_FETCH = '1';
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
 const commonDir = resolve(git('rev-parse', '--path-format=absolute', '--git-common-dir'));
@@ -146,13 +148,16 @@ function moveIntoWorktree() {
     let name = slug;
     for (let n = 2; existsSync(join(worktreesDir, name)) || branchExists(`pair/${name}`); n++) name = `${slug}-${n}`;
     const path = join(worktreesDir, name);
-    git('worktree', 'add', path, '-b', `pair/${name}`);
+    // Checked out only after the check: filters configured for the pair branch would run on checkout.
+    git('worktree', 'add', '--no-checkout', path, '-b', `pair/${name}`);
     // .worktrees could have been swapped for a link between the check above and the add.
     if (!realpathSync(path).startsWith(realpathSync(worktreesDir) + sep)
         || lstatSync(worktreesDir).isSymbolicLink()) {
         spawnSync('git', ['worktree', 'remove', '--force', path]);
         fail(`${worktreesDir} changed while the worktree was being created; removed it and stopped.`);
     }
+    assertNoRepositoryPrograms({ cwd: path });
+    git('-C', path, 'reset', '--hard', '--quiet');
 
     if (changes) moveChanges(path);
     // Recorded only once the move worked, so a failed move is not mistaken for a finished one on a re-run.
@@ -167,7 +172,6 @@ function moveIntoWorktree() {
 function moveChanges(path) {
     const newestStash = () => spawnSync('git', ['rev-parse', '--quiet', '--verify', 'refs/stash'],
         { encoding: 'utf8' }).stdout.trim();
-    assertNoRepositoryPrograms({ cwd: path });
     const before = newestStash();
     const stash = spawnSync('git', ['stash', 'push', '--include-untracked', '-m', `pair-programming: ${topic}`],
         { encoding: 'utf8' });
@@ -225,7 +229,7 @@ function assertOrdinaryRepository() {
 // the program. System and user config are trusted: Git for Windows itself sets filter.lfs and diff.astextplain.
 function assertNoRepositoryPrograms(context = {}) {
     const programKeys = '^(diff\\.external|diff\\..+\\.(command|textconv)|filter\\..+|merge\\..+\\.driver'
-        + '|gpg\\.(.+\\.)?program)$';
+        + '|gpg\\.(.+\\.)?program|extensions\\.partialclone|remote\\..+\\.promisor)$';
     const listed = spawnSync('git', ['config', '--show-scope', '--includes', '--name-only', '--get-regexp', programKeys],
         { encoding: 'utf8', ...context });
     const named = listed.stdout.split('\n').filter((line) => /^(local|worktree)\t/.test(line))
