@@ -1,0 +1,9 @@
+# Template, not an active rule: the agent-dotfiles installer writes it to
+# ~/.codex/rules/pair-programming.rules so Codex can call this skill's script
+# without an approval prompt, filling in the installed script's path with forward
+# slashes and with backslashes.
+prefix_rule(
+    pattern = ["node", ["{{SCRIPT}}", "{{SCRIPT_BACKSLASH}}"]],
+    decision = "allow",
+    justification = "pair-programming skill: sends a message to the partner agent's read-only session",
+)

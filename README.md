@@ -13,16 +13,22 @@ single pieces.
 
 ```mermaid
 flowchart LR
-    A[Session starts] -->|session-start-sync| B[Agent works]
-    B -->|rules| C[Commit]
-    C -->|commit-hygiene<br/>pre-push-check| D[Push]
-    D -->|fresh-review<br/>pre-pr-review-check| E[Pull request]
-    E -->|lgtm / rubber-stamp| F[Merged]
+    A[Session starts] -->|session-start-sync| B[Plan]
+    B -->|pair-programming:<br/>check the plan| C[Implement]
+    C -->|rules<br/>pair-programming:<br/>review the change| D[Commit]
+    D -->|commit-hygiene<br/>pre-push-check| E[Push]
+    E -->|fresh-review<br/>pre-pr-review-check| F[Pull request]
+    F -->|lgtm / rubber-stamp| G[Merged]
 ```
 
 When a session starts, the [`git-guards`](#hooks) hook fetches and rebases the branch if it fell
-behind its upstream. While the agent works, the [rules](#rules) shape how it writes and talks:
-small, readable code, one decision asked at a time, no AI attribution in commits or PRs.
+behind its upstream. The [rules](#rules) shape how the agent plans, writes and talks: small,
+readable code, one decision asked at a time, no AI attribution in commits or PRs.
+
+When you ask for it, [`pair-programming`](skills/pair-programming/SKILL.md) brings in the other
+agent (Codex for Claude Code, Claude Code for Codex) as a read-only partner. It checks the plan
+before the agent implements it and reviews the change before it is committed, in one session
+that keeps its context until the task is done.
 
 Before pushing, [`commit-hygiene`](skills/commit-hygiene/SKILL.md) folds same-topic commits
 together, and a hook runs the repository's pre-commit checks on what the push adds. `gh pr create`
@@ -80,6 +86,7 @@ npx skills update -g -y
 | [`lgtm`](skills/lgtm/SKILL.md) | `/lgtm`: merges your own reviewed PR, tidies up its linked issues, cleans up the branch and worktree |
 | [`rubber-stamp`](skills/rubber-stamp/SKILL.md) | Quick review for non-critical or already-reviewed work: reviews, approves and merges other people's pull requests, one or a batch, in dependency order |
 | [`fresh-review`](plugins/git-guards/skills/fresh-review/SKILL.md) | Hands a change to a fresh subagent with no conversation context for an independent review; bundled with the `git-guards` plugin |
+| [`pair-programming`](skills/pair-programming/SKILL.md) | `/pair-programming`: the agent you opened writes the code, the other one (Claude Code or Codex) checks plans and reviews changes read-only, in a `PAIR:` session that keeps its context until `close` |
 
 Install one, several or all of them, for one or both agents:
 
@@ -87,6 +94,13 @@ Install one, several or all of them, for one or both agents:
 npx skills add piruin/agent-dotfiles --skill lgtm -a claude-code -a codex -g
 npx skills add piruin/agent-dotfiles --skill '*' -a claude-code -a codex -g
 ```
+
+`pair-programming` needs both agents installed and signed in, `node` on `PATH`, and work in a git
+worktree: the partner reads the same worktree, and a worktree keeps its session apart from other
+work. Claude Code runs the skill's script without a prompt through the skill's `allowed-tools`.
+For Codex, the installer writes `~/.codex/rules/pair-programming.rules` to allow the same
+script. The partner's session ID is kept in the worktree's git directory until
+`/pair-programming close`.
 
 ### Rules
 
@@ -128,7 +142,7 @@ The `git-guards` plugin:
 
 | Hook | When | What it does |
 | --- | --- | --- |
-| [`session-start-sync.sh`](plugins/git-guards/scripts/session-start-sync.sh) | Session start | Fetches and rebases the current branch when it is behind its upstream; never blocks the session |
+| [`session-start-sync.sh`](plugins/git-guards/scripts/session-start-sync.sh) | Session start | Fetches and rebases the current branch when it is behind its upstream; never blocks the session, and skips a pair-programming partner |
 | [`pre-push-check.sh`](plugins/git-guards/scripts/pre-push-check.sh) | Before `git push` | Runs the repository's pre-commit hooks on the files the push adds; blocks on failure |
 | [`pre-pr-review-check.sh`](plugins/git-guards/scripts/pre-pr-review-check.sh) | Before `gh pr create` | Blocks until HEAD has been reviewed with the bundled `fresh-review` skill |
 

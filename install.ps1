@@ -1,6 +1,6 @@
 <#
-Installs the rules listed in profiles/<Profile>.txt for Claude Code and Codex,
-and the Codex hooks when ~/.codex/hooks.json does not exist yet.
+Installs the rules listed in profiles/<Profile>.txt for Claude Code and Codex, the Codex
+allow rule for pair-programming, and the Codex hooks when ~/.codex/hooks.json does not exist yet.
 Skills are installed separately with `npx skills`; see README.md.
 #>
 param([Parameter(Mandatory)][string]$Profile)
@@ -56,3 +56,13 @@ if (Test-Path $codexHooks) {
     [IO.File]::WriteAllText($codexHooks, $hooks, $utf8)
     Write-Host "Wrote $codexHooks"
 }
+
+# Codex may call the script with either slash, and Starlark strings escape backslashes.
+$pairScript = "$HOME/.agents/skills/pair-programming/scripts/pair.mjs".Replace('\', '/')
+$pairRules = "$HOME/.codex/rules/pair-programming.rules"
+New-Item -ItemType Directory -Force (Split-Path $pairRules) | Out-Null
+$rulesText = [IO.File]::ReadAllText("$repo/skills/pair-programming/codex.rules").
+    Replace('{{SCRIPT_BACKSLASH}}', $pairScript.Replace('/', '\\')).
+    Replace('{{SCRIPT}}', $pairScript)
+[IO.File]::WriteAllText($pairRules, $rulesText, $utf8)
+Write-Host "Wrote $pairRules"

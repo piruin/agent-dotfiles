@@ -1,6 +1,6 @@
 #!/bin/sh
-# Installs the rules listed in profiles/<profile>.txt for Claude Code and Codex,
-# and the Codex hooks when ~/.codex/hooks.json does not exist yet.
+# Installs the rules listed in profiles/<profile>.txt for Claude Code and Codex, the Codex
+# allow rule for pair-programming, and the Codex hooks when ~/.codex/hooks.json does not exist yet.
 # Skills are installed separately with `npx skills`; see README.md.
 set -eu
 
@@ -57,3 +57,9 @@ else
     sed -e "s|{{SH}}|sh|g" -e "s|{{SCRIPTS}}|$repo/plugins/git-guards/scripts|g" "$repo/codex/hooks.json" > "$HOME/.codex/hooks.json"
     echo "Wrote $HOME/.codex/hooks.json"
 fi
+
+pair_script="$HOME/.agents/skills/pair-programming/scripts/pair.mjs"
+mkdir -p "$HOME/.codex/rules"
+sed -e "s|{{SCRIPT_BACKSLASH}}|$pair_script|" -e "s|{{SCRIPT}}|$pair_script|" \
+    "$repo/skills/pair-programming/codex.rules" > "$HOME/.codex/rules/pair-programming.rules"
+echo "Wrote $HOME/.codex/rules/pair-programming.rules"
