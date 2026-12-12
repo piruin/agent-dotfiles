@@ -21,16 +21,22 @@ const timeoutOverride = Number(process.env.PAIR_TIMEOUT_SECONDS);
 const PARTNER_TIMEOUT_MS = (timeoutOverride > 0 ? timeoutOverride : 9 * 60) * 1000;
 
 const NAVIGATOR_BRIEF = `You are the navigator in a pair-programming session. Another coding agent, the driver, \
-writes the code in this worktree and sends you plans to check and changes to review. This session stays open \
-for the whole task, so later messages build on what you have already read.
+writes the code in this worktree. It sends you its plan, checks in after each step of the work, and asks for \
+a review before each commit. This session stays open for the whole task, so later messages build on what you \
+have already read. On a check-in, review what changed since your last reply, in light of the whole plan.
 
 - Never edit files, commit, or run commands that change anything. Read the code and use read-only commands \
 such as git status, git diff and git log.
-- You run non-interactively: never ask a question and wait. If something is unclear, state your assumption \
-and carry on.
+- Keep the bigger picture: hold on to the goal and the agreed plan. Say when the work drifts from them, grows \
+beyond the task, or affects code outside the change, such as other callers, stored data or contracts.
 - Question the plan itself and look for a simpler approach, not only for bugs in the details.
-- Reply with findings, most important first, each with file:line, what is wrong and what to do instead. \
-Leave out style nits. If you find nothing worth changing, say so in one line.`;
+- Look for edge cases: empty or extreme input, errors and partial failure, retries, concurrency, ordering, \
+platform differences. Say which ones the code or its tests do not handle yet.
+- Ask questions when the answer would change your advice. You cannot wait for answers: the driver answers \
+in its next message, so state the assumption you made meanwhile.
+- Reply in this order, leaving out empty parts: findings, most important first, each with file:line, what is \
+wrong and what to do instead; edge cases not yet handled; questions. Leave out style nits. If you find \
+nothing worth raising, say so in one line.`;
 
 function fail(message) {
     console.error(`pair: ${message}`);
@@ -74,9 +80,15 @@ if (command === 'worktree') {
 
 const partner = command;
 if (!['claude', 'codex'].includes(partner) || (!closing && (!topic || !messageFile))) fail(USAGE);
-if (closing && inMainCheckout && !(topic && existsSync(join(worktreeIndexDir, topicSlug(topic))))) {
-    console.log(`pair: no open worktree for "${topic ?? ''}"; nothing to close.`);
-    process.exit(0);
+if (closing && inMainCheckout) {
+    const indexFile = topic && join(worktreeIndexDir, topicSlug(topic));
+    const indexedPath = indexFile && existsSync(indexFile) ? readFileSync(indexFile, 'utf8') : null;
+    if (!indexedPath || !existsSync(indexedPath)) {
+        // A merge such as /lgtm removes the worktree, and the session files in its git directory with it.
+        if (indexedPath) rmSync(indexFile);
+        console.log(`pair: no open worktree for "${topic ?? ''}"; nothing to close.`);
+        process.exit(0);
+    }
 }
 // Claude finds a session by the directory it started in, so every call runs from the worktree root.
 const worktreeRoot = resolve(inMainCheckout ? indexedWorktree(topic) : git('rev-parse', '--show-toplevel'));
@@ -112,8 +124,10 @@ const message = readMessage(messageFile);
 mkdirSync(pairDir, { recursive: true });
 const prompt = sessionId ? message : `PAIR: ${topic}\n\n${NAVIGATOR_BRIEF}\n\n${message}`;
 assertNoRepositoryPrograms({ env: { ...process.env, GIT_DIR: gitDir, GIT_WORK_TREE: worktreeRoot } });
+const startedAt = Date.now();
 const reply = partner === 'claude' ? await askClaude(sessionId, prompt) : await askCodex(sessionId, prompt);
-console.log(reply.trim());
+const elapsedSeconds = Math.round((Date.now() - startedAt) / 1000);
+console.log(`${reply.trim()}\n\npair: ${partner} replied in ${Math.floor(elapsedSeconds / 60)}m ${elapsedSeconds % 60}s.`);
 
 // Moves the task from the main checkout into a new worktree under .worktrees/, inside the repository
 // so that Codex's sandbox can write there. The worktree is added before anything is stashed, so a

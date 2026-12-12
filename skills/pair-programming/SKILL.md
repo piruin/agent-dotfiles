@@ -1,6 +1,6 @@
 ---
 name: pair-programming
-description: Pair with the other coding agent - Claude Code pairs with Codex and Codex with Claude Code. You keep writing the code; the partner is a read-only navigator in the same worktree. By default it checks your plan before you implement and reviews the change before you commit, in one session that keeps its context for the whole task. Only when the user asks - /pair-programming, /pair-programming <request>, or /pair-programming close.
+description: Pair with the other coding agent - Claude Code pairs with Codex and Codex with Claude Code. You keep writing the code; the partner is a read-only navigator in the same worktree. By default it checks your plan, follows each step through check-ins, asks questions, looks for edge cases, and reviews every change before you commit it, fixes after review or CI included, in one session that keeps its context for the whole task. Only when the user asks - /pair-programming, /pair-programming <request>, or /pair-programming close.
 argument-hint: "[what to ask the partner] | close"
 disable-model-invocation: true
 allowed-tools: Bash(node "${CLAUDE_SKILL_DIR}/scripts/pair.mjs" *) PowerShell(node "${CLAUDE_SKILL_DIR}/scripts/pair.mjs" *)
@@ -20,7 +20,7 @@ navigator that reads this worktree but never changes it:
   the conversation has no task yet, ask the user what it is.
 - `close`: [close](#close) the partner's session.
 - Anything else: send that request to the partner, such as "check my plan"
-  or "review the change", and close the session when the task is done.
+  or "review the change". Keep the session open until the task is done.
 
 Talk to the partner only through `scripts/pair.mjs` in this skill's directory
 (in Claude Code: `${CLAUDE_SKILL_DIR}/scripts/pair.mjs`). Call it with
@@ -70,12 +70,31 @@ signature program (for example `git lfs install --local`). Tell the user why if 
 
 ## Default round
 
-1. **Plan.** Work out the plan for the task and send it to the partner to
-   check. Revise the plan with what you agree with.
-2. **Implement** the revised plan.
+The partner only runs when you send it a message, so it cannot watch you
+type. It follows the work through check-ins instead: one per step of the
+plan.
+
+1. **Plan.** Work out the plan for the task, split into steps, and send it to
+   the partner to check. Revise the plan with what you agree with.
+2. **Implement step by step.** After each step that changes behavior, check
+   in before starting the next: say which step is done, list the files it
+   changed, say what comes next, and ask the partner to review the step. Act on what you agree with
+   before moving on. A step that only moves or renames code needs no
+   check-in.
 3. **Review.** Before committing, ask the partner to review the uncommitted
    change against the plan. Fix what you agree with.
-4. **Close** the partner's session.
+4. **Review every later change.** Keep the session open after the first
+   review. Before you commit or push any later change to the task, ask the
+   partner to review it: fixes after another review (such as fresh-review or
+   reviewer comments), CI fixes, and changes the user asks for. Say what
+   prompted the change, such as the finding or the failing check, and point
+   at what changed since the partner's last review: the files, or the commit
+   range if it is already committed. A change that only edits wording, with
+   no change in behavior, needs no review. Only a session where the user ran
+   this skill follows these steps; for fixes made in a later session, the
+   user runs `/pair-programming <request>` there with the same topic, which
+   resumes the partner's session.
+5. **Close** the partner's session when the [task is done](#close).
 
 ## Send a message
 
@@ -101,13 +120,21 @@ signature program (for example `git lfs install --local`). Tell the user why if 
    different topic is refused while a session is open: close it first.
 
 3. If you wrote the message file in `.worktrees/`, delete it.
-4. Read the reply. Apply what you agree with. For anything you reject, tell
+4. Read the reply; its last line says how long the partner took. Apply what
+   you agree with. For anything you reject, tell
    the user what and why. Do not argue back and forth: send at most one
    follow-up on a finding, then decide.
+5. The partner may end with questions. Answer them at the top of your next
+   message to it. If an answer contradicts the assumption the partner
+   stated, send it now as your one follow-up instead. A question only the
+   user can decide, such as scope or a trade-off, goes to the user first.
 
 ## Close
 
-When the task is done, or the user passes `close`:
+The task is done when its change is merged or abandoned, or when the user
+says so. Finishing a review, a commit or a push is not the end of the task,
+so do not close after them. Close when the task is done, or when the user
+passes `close`:
 
 ```text
 node "<skill-dir>/scripts/pair.mjs" <partner> close "<topic>"
@@ -115,7 +142,9 @@ node "<skill-dir>/scripts/pair.mjs" <partner> close "<topic>"
 
 The next message starts a new partner session. The worktree and its branch
 stay; they hold the task's work. Closing also releases the topic, so a later
-task with the same topic gets a worktree of its own.
+task with the same topic gets a worktree of its own. If merging, for example
+with `/lgtm`, already removed the worktree, its session went with it: close
+then only releases the topic and reports nothing to close.
 
 ## If the script fails
 

@@ -15,9 +15,11 @@ single pieces.
 flowchart LR
     A[Session starts] -->|session-start-sync| B[Plan]
     B -->|pair-programming:<br/>check the plan| C[Implement]
+    C -->|pair-programming:<br/>check-in per step| C
     C -->|rules<br/>pair-programming:<br/>review the change| D[Commit]
     D -->|commit-hygiene<br/>pre-push-check| E[Push]
     E -->|fresh-review<br/>pre-pr-review-check| F[Pull request]
+    F -->|pair-programming:<br/>review each fix| F
     F -->|lgtm / rubber-stamp| G[Merged]
 ```
 
@@ -26,9 +28,10 @@ behind its upstream. The [rules](#rules) shape how the agent plans, writes and t
 readable code, one decision asked at a time, no AI attribution in commits or PRs.
 
 When you ask for it, [`pair-programming`](skills/pair-programming/SKILL.md) brings in the other
-agent (Codex for Claude Code, Claude Code for Codex) as a read-only partner. It checks the plan
-before the agent implements it and reviews the change before it is committed, in one session
-that keeps its context until the task is done.
+agent (Codex for Claude Code, Claude Code for Codex) as a read-only navigator. It checks the plan,
+follows each step through check-ins, asks questions and looks for edge cases. It reviews every
+change before it is committed, fixes after fresh-review or CI included, in one session that keeps
+its context and the bigger picture until the task is done.
 
 Before pushing, [`commit-hygiene`](skills/commit-hygiene/SKILL.md) folds same-topic commits
 together, and a hook runs the repository's pre-commit checks on what the push adds. `gh pr create`
@@ -98,7 +101,10 @@ npx skills add piruin/agent-dotfiles --skill '*' -a claude-code -a codex -g
 `pair-programming` needs both agents installed and signed in, and `node` on `PATH`. The work
 happens in a git worktree, which the skill creates when it starts in the main checkout: the
 partner reads the same worktree, and a worktree keeps its session apart from other work.
-`/pair-programming` on its own has the partner check the plan and then review the change.
+`/pair-programming` on its own has the partner check the plan, review the work after each step and
+before each commit, and then review each later fix until the change is merged. Each of those is a
+partner call, from seconds to minutes; the reply says how long it took. Fixes made in a later
+session reach the partner when you run `/pair-programming <request>` there with the same topic.
 Claude Code runs the skill's script without a prompt through the skill's `allowed-tools`.
 For Codex, the installer writes `~/.codex/rules/pair-programming.rules` to allow the same
 script. The partner's session ID is kept in the worktree's git directory until
