@@ -14,7 +14,16 @@ dir=$(printf '%s' "$input" | sed -n \
   -e 's/.*"command" *: *"cd \\"\([^"]*\)\\".*/\1/p' \
   -e "s/.*\"command\" *: *\"cd '\([^']*\)'.*/\1/p" \
   -e 's/.*"command" *: *"cd \([^ ;&"'\''\\][^ ;&"]*\).*/\1/p' | head -1)
-[ -n "$dir" ] && cd "$dir" 2>/dev/null
+# Checking the session's directory instead of an unresolved target would let the command through
+# unchecked, so block it.
+if printf '%s' "$input" | grep -Eiq '"command" *: *"[[:space:]]*(cd|chdir|pushd|sl|set-location)([[:space:];&]|")'; then
+  if [ -z "$dir" ] || ! cd "$dir" 2>/dev/null; then
+    echo "git-guards: cannot resolve the directory the command changes to, so its repository cannot be" \
+      "checked. Run the command from inside the repository, or start it with a plain 'cd <path> &&'" \
+      "(no ~, variables or options)." >&2
+    exit 2
+  fi
+fi
 
 sha=$(git rev-parse HEAD 2>/dev/null) || exit 0
 marker=$(git rev-parse --path-format=absolute --git-path "reviewed/$sha")
