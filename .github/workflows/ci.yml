@@ -26,6 +26,12 @@ jobs:
           # Avoids GitHub rate limits when lychee checks github.com links.
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+  git-guards-hooks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - run: sh plugins/git-guards/tests/command-dir-test.sh
+
   claude-plugin:
     runs-on: ubuntu-latest
     steps:

@@ -8,22 +8,7 @@ input=$(cat)
 # (anything with $(), backticks or $VAR), and Codex has no `if` filter at all, so check here too.
 printf '%s' "$input" | grep -Eq 'gh[[:space:]]+pr[[:space:]]+create' || exit 0
 
-# A command run as `cd <repo> && gh pr create` checks that repository, not the session's.
-# The path may be quoted; in the JSON input a double-quoted path reads \"path\".
-dir=$(printf '%s' "$input" | sed -n \
-  -e 's/.*"command" *: *"cd \\"\([^"]*\)\\".*/\1/p' \
-  -e "s/.*\"command\" *: *\"cd '\([^']*\)'.*/\1/p" \
-  -e 's/.*"command" *: *"cd \([^ ;&"'\''\\][^ ;&"]*\).*/\1/p' | head -1)
-# Checking the session's directory instead of an unresolved target would let the command through
-# unchecked, so block it.
-if printf '%s' "$input" | grep -Eiq '"command" *: *"[[:space:]]*(cd|chdir|pushd|sl|set-location)([[:space:];&]|")'; then
-  if [ -z "$dir" ] || ! cd "$dir" 2>/dev/null; then
-    echo "git-guards: cannot resolve the directory the command changes to, so its repository cannot be" \
-      "checked. Run the command from inside the repository, or start it with a plain 'cd <path> &&'" \
-      "(no ~, variables or options)." >&2
-    exit 2
-  fi
-fi
+. "$(dirname "$0")/enter-command-dir.sh"
 
 sha=$(git rev-parse HEAD 2>/dev/null) || exit 0
 marker=$(git rev-parse --path-format=absolute --git-path "reviewed/$sha")
