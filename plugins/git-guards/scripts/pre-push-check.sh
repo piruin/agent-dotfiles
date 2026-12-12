@@ -8,9 +8,7 @@ input=$(cat)
 # (anything with $(), backticks or $VAR), so check for the push command here as well.
 printf '%s' "$input" | grep -Eq 'git[[:space:]]+push' || exit 0
 
-# A push run as `cd <repo> && git push` checks that repository, not the session's.
-dir=$(printf '%s' "$input" | sed -n 's/.*"command" *: *"cd \([^ ;&"]*\).*/\1/p' | head -1)
-[ -n "$dir" ] && cd "$dir" 2>/dev/null
+. "$(dirname "$0")/enter-command-dir.sh"
 
 root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
 cd "$root" || exit 0
