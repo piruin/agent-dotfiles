@@ -9,7 +9,11 @@ input=$(cat)
 printf '%s' "$input" | grep -Eq 'gh[[:space:]]+pr[[:space:]]+create' || exit 0
 
 # A command run as `cd <repo> && gh pr create` checks that repository, not the session's.
-dir=$(printf '%s' "$input" | sed -n 's/.*"command" *: *"cd \([^ ;&"]*\).*/\1/p' | head -1)
+# The path may be quoted; in the JSON input a double-quoted path reads \"path\".
+dir=$(printf '%s' "$input" | sed -n \
+  -e 's/.*"command" *: *"cd \\"\([^"]*\)\\".*/\1/p' \
+  -e "s/.*\"command\" *: *\"cd '\([^']*\)'.*/\1/p" \
+  -e 's/.*"command" *: *"cd \([^ ;&"'\''\\][^ ;&"]*\).*/\1/p' | head -1)
 [ -n "$dir" ] && cd "$dir" 2>/dev/null
 
 sha=$(git rev-parse HEAD 2>/dev/null) || exit 0

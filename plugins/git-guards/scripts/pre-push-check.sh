@@ -9,7 +9,11 @@ input=$(cat)
 printf '%s' "$input" | grep -Eq 'git[[:space:]]+push' || exit 0
 
 # A push run as `cd <repo> && git push` checks that repository, not the session's.
-dir=$(printf '%s' "$input" | sed -n 's/.*"command" *: *"cd \([^ ;&"]*\).*/\1/p' | head -1)
+# The path may be quoted; in the JSON input a double-quoted path reads \"path\".
+dir=$(printf '%s' "$input" | sed -n \
+  -e 's/.*"command" *: *"cd \\"\([^"]*\)\\".*/\1/p' \
+  -e "s/.*\"command\" *: *\"cd '\([^']*\)'.*/\1/p" \
+  -e 's/.*"command" *: *"cd \([^ ;&"'\''\\][^ ;&"]*\).*/\1/p' | head -1)
 [ -n "$dir" ] && cd "$dir" 2>/dev/null
 
 root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
