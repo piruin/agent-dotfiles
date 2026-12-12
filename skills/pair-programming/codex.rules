@@ -5,5 +5,5 @@
 prefix_rule(
     pattern = ["node", ["{{SCRIPT}}", "{{SCRIPT_BACKSLASH}}"]],
     decision = "allow",
-    justification = "pair-programming skill: sends a message to the partner agent's read-only session",
+    justification = "pair-programming skill: talks to the partner agent and creates the shared worktree",
 )

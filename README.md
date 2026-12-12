@@ -95,9 +95,11 @@ npx skills add piruin/agent-dotfiles --skill lgtm -a claude-code -a codex -g
 npx skills add piruin/agent-dotfiles --skill '*' -a claude-code -a codex -g
 ```
 
-`pair-programming` needs both agents installed and signed in, `node` on `PATH`, and work in a git
-worktree: the partner reads the same worktree, and a worktree keeps its session apart from other
-work. Claude Code runs the skill's script without a prompt through the skill's `allowed-tools`.
+`pair-programming` needs both agents installed and signed in, and `node` on `PATH`. The work
+happens in a git worktree, which the skill creates when it starts in the main checkout: the
+partner reads the same worktree, and a worktree keeps its session apart from other work.
+`/pair-programming` on its own has the partner check the plan and then review the change.
+Claude Code runs the skill's script without a prompt through the skill's `allowed-tools`.
 For Codex, the installer writes `~/.codex/rules/pair-programming.rules` to allow the same
 script. The partner's session ID is kept in the worktree's git directory until
 `/pair-programming close`.
