@@ -1,7 +1,7 @@
 ---
 name: pair-programming
-description: Pair with the other coding agent - Claude Code pairs with Codex and Codex with Claude Code. You keep writing the code; the partner is a read-only navigator in the same worktree. By default it checks your plan, follows each step through check-ins, asks questions, looks for edge cases, and reviews every change before you commit it, fixes after review or CI included, in one session that keeps its context for the whole task. Only when the user asks - /pair-programming, /pair-programming <request>, or /pair-programming close.
-argument-hint: "[what to ask the partner] | close"
+description: Pair with the other coding agent - Claude Code pairs with Codex and Codex with Claude Code. You keep writing the code; the partner is a read-only navigator in the same worktree. By default it checks your plan, follows each step through check-ins, asks questions, looks for edge cases, and reviews every change before you commit it, fixes after review or CI included, in one session that keeps its context for the whole task. Only when the user asks - /pair-programming, /pair-programming <task or instruction>, or /pair-programming close.
+argument-hint: "[task or instruction] | close"
 disable-model-invocation: true
 allowed-tools: Bash(node "${CLAUDE_SKILL_DIR}/scripts/pair.mjs" *) PowerShell(node "${CLAUDE_SKILL_DIR}/scripts/pair.mjs" *)
 ---
@@ -19,8 +19,13 @@ navigator that reads this worktree but never changes it:
 - Empty: run the [default round](#default-round) for the task at hand. If
   the conversation has no task yet, ask the user what it is.
 - `close`: [close](#close) the partner's session.
-- Anything else: send that request to the partner, such as "check my plan"
-  or "review the change". Keep the session open until the task is done.
+- Anything else: the user's instruction to you, the driver, such as
+  "analyze issue 118 and plan the fix" or "fix the failing CI check". Carry it out
+  yourself and bring in the partner where the default round does: the plan,
+  each step, and every change before it is committed. Forward it to the
+  partner as it is only when it is addressed to the partner, such as "ask
+  the partner whether X" or "have the partner check my plan". Keep the
+  session open until the task is done.
 
 Talk to the partner only through `scripts/pair.mjs` in this skill's directory
 (in Claude Code: `${CLAUDE_SKILL_DIR}/scripts/pair.mjs`). Call it with
@@ -92,8 +97,11 @@ plan.
    range if it is already committed. A change that only edits wording, with
    no change in behavior, needs no review. Only a session where the user ran
    this skill follows these steps; for fixes made in a later session, the
-   user runs `/pair-programming <request>` there with the same topic, which
-   resumes the partner's session.
+   user runs `/pair-programming <instruction>` there and names the task's
+   topic or branch, such as "fix the review comments on pair/issue-118".
+   Pass that same topic to the script, which resumes the partner's session;
+   a new topic would create a new worktree instead. If the instruction names
+   neither, ask the user which task it is.
 5. **Close** the partner's session when the [task is done](#close).
 
 ## Send a message

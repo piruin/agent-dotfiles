@@ -103,8 +103,11 @@ happens in a git worktree, which the skill creates when it starts in the main ch
 partner reads the same worktree, and a worktree keeps its session apart from other work.
 `/pair-programming` on its own has the partner check the plan, review the work after each step and
 before each commit, and then review each later fix until the change is merged. Each of those is a
-partner call, from seconds to minutes; the reply says how long it took. Fixes made in a later
-session reach the partner when you run `/pair-programming <request>` there with the same topic.
+partner call, from seconds to minutes; the reply says how long it took. Text after the command
+is the task for the agent, not a message for the partner: `/pair-programming analyze issue 118
+and plan the fix` runs the same round on that task. Only text addressed to the partner, such as
+`ask the partner whether …`, goes to it as written. Fixes made in a later session reach the
+partner when you run `/pair-programming <instruction>` there and name the task's topic or branch.
 Claude Code runs the skill's script without a prompt through the skill's `allowed-tools`.
 For Codex, the installer writes `~/.codex/rules/pair-programming.rules` to allow the same
 script. The partner's session ID is kept in the worktree's git directory until
