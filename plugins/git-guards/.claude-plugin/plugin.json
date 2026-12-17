@@ -1,7 +1,7 @@
 {
   "name": "git-guards",
-  "version": "0.2.3",
-  "description": "Git guard hooks: sync the branch on session start, run pre-commit before git push, and require a fresh-review (bundled skill) before gh pr create.",
+  "version": "0.3.0",
+  "description": "Git guard hooks: sync the branch on session start, and before git push run pre-commit and require a fresh-review (bundled skill).",
   "author": {
     "name": "piruin"
   },

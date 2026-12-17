@@ -12,7 +12,7 @@
       {
         "hooks": [
           { "type": "command", "command": "{{SH}} \"{{SCRIPTS}}/pre-push-check.sh\"", "timeout": 300 },
-          { "type": "command", "command": "{{SH}} \"{{SCRIPTS}}/pre-pr-review-check.sh\"", "timeout": 30 }
+          { "type": "command", "command": "{{SH}} \"{{SCRIPTS}}/pre-push-review-check.sh\"", "timeout": 30 }
         ]
       }
     ]

@@ -25,8 +25,8 @@
           },
           {
             "type": "command",
-            "if": "Bash(gh pr create*)",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/pre-pr-review-check.sh\"",
+            "if": "Bash(git push*)",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/pre-push-review-check.sh\"",
             "timeout": 30,
             "statusMessage": "Checking this commit has a fresh-review..."
           }
@@ -44,8 +44,8 @@
           },
           {
             "type": "command",
-            "if": "PowerShell(gh pr create*)",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/pre-pr-review-check.sh\"",
+            "if": "PowerShell(git push*)",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/pre-push-review-check.sh\"",
             "timeout": 30,
             "statusMessage": "Checking this commit has a fresh-review..."
           }

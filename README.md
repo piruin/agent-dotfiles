@@ -17,8 +17,8 @@ flowchart LR
     B -->|pair-programming:<br/>check the plan| C[Implement]
     C -->|pair-programming:<br/>check-in per step| C
     C -->|rules<br/>pair-programming:<br/>review the change| D[Commit]
-    D -->|commit-hygiene<br/>pre-push-check| E[Push]
-    E -->|fresh-review<br/>pre-pr-review-check| F[Pull request]
+    D -->|commit-hygiene<br/>fresh-review<br/>pre-push hooks| E[Push]
+    E --> F[Pull request]
     F -->|pair-programming:<br/>review each fix| F
     F -->|lgtm / rubber-stamp| G[Merged]
 ```
@@ -34,9 +34,10 @@ change before it is committed, fixes after fresh-review or CI included, in one s
 its context and the bigger picture until the task is done.
 
 Before pushing, [`commit-hygiene`](skills/commit-hygiene/SKILL.md) folds same-topic commits
-together, and a hook runs the repository's pre-commit checks on what the push adds. `gh pr create`
-is blocked until [`fresh-review`](plugins/git-guards/skills/fresh-review/SKILL.md) has reviewed
-HEAD in a fresh subagent that never saw the conversation.
+together, and a hook runs the repository's pre-commit checks on what the push adds. `git push` is
+also blocked until [`fresh-review`](plugins/git-guards/skills/fresh-review/SKILL.md) has reviewed
+HEAD in a fresh subagent that never saw the conversation. The same subagent then checks the fixes
+for its findings.
 
 Once a pull request is reviewed, [`/lgtm`](skills/lgtm/SKILL.md) merges your own and cleans up the
 branch, worktree and linked issues. [`rubber-stamp`](skills/rubber-stamp/SKILL.md) gives other
@@ -155,17 +156,19 @@ The `git-guards` plugin:
 | --- | --- | --- |
 | [`session-start-sync.sh`](plugins/git-guards/scripts/session-start-sync.sh) | Session start | Fetches and rebases the current branch when it is behind its upstream; never blocks the session, and skips a pair-programming partner |
 | [`pre-push-check.sh`](plugins/git-guards/scripts/pre-push-check.sh) | Before `git push` | Runs the repository's pre-commit hooks on the files the push adds; blocks on failure |
-| [`pre-pr-review-check.sh`](plugins/git-guards/scripts/pre-pr-review-check.sh) | Before `gh pr create` | Blocks until HEAD has been reviewed with the bundled `fresh-review` skill |
+| [`pre-push-review-check.sh`](plugins/git-guards/scripts/pre-push-review-check.sh) | Before `git push` | Blocks until HEAD has been reviewed with the bundled `fresh-review` skill; skips a HEAD that is already on a remote, and does not check other branches named in the push |
 
 Requirements: `sh` and `git` on `PATH` (Git for Windows provides both), and `pre-commit` for the
 push check.
 
 **Claude Code:** install the plugin as in the [quick start](#quick-start). It ships the
-`fresh-review` skill the PR check needs, so nothing else has to be installed.
+`fresh-review` skill the review check needs, so nothing else has to be installed.
 
 **Codex:** the installer writes [`codex/hooks.json`](codex/hooks.json) to `~/.codex/hooks.json`
-when that file does not exist yet; otherwise merge it in by hand. Then open `/hooks` in Codex and
-trust the hooks, and install the skill the PR check needs:
+when that file does not exist yet; otherwise merge it in by hand. An older copy that still names
+`pre-pr-review-check.sh` must point to `pre-push-review-check.sh` instead: the missing script
+disables the review check and, where `sh` is dash, can block every tool call. Then open `/hooks` in
+Codex and trust the hooks, and install the skill the review check needs:
 
 ```sh
 npx skills add piruin/agent-dotfiles --skill fresh-review -a codex -g
