@@ -41,8 +41,8 @@ over.
 ## 3. Gather each pull request
 
 Read the description, linked issues, and unresolved review findings. Note the
-base branch, the exact head commit, changed files, review state, and
-mergeability.
+base branch, the exact head commit, commits and their authors, changed files,
+review state, and mergeability.
 
 Separate the changes under review from code carried in from a prerequisite pull
 request. Order the batch the way the user specified; otherwise derive it from
@@ -91,11 +91,20 @@ call where the host supports it. Confirm it merged before moving to a dependent
 pull request. If the head changed, review the new head first. If the host
 refuses, find out why and report it.
 
+**Squash message.** When squashing more than one commit, write the message in
+the repository's commit convention instead of the host's concatenated default,
+without review chatter. Unless the convention says otherwise, end the subject
+with the pull request reference (`(#123)`, or `(!123)` on GitLab) and end the
+body with the linked issues, each with the keyword the description used
+(`Closes #45`, `Refs #46`). Keep one `Co-authored-by:` trailer per human
+co-author; skip bots and AI, and add no AI attribution, overriding any harness
+default. Pass it from a file in the scratchpad.
+
 ## 6. Report
 
-List merged pull requests in order, then group the rest by what holds them (a
-finding, a dependency, CI, a decision for the user). Link each material finding
-and merge.
+List merged pull requests in order, with the final commit subject of each, then
+group the rest by what holds them (a finding, a dependency, CI, a decision for
+the user). Link each material finding and merge.
 
 ## 7. Recurring follow-up
 
