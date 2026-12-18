@@ -129,6 +129,7 @@ Each file in [`rules/`](rules) is a standalone instruction in plain Markdown.
 | [`loop-discipline`](rules/loop-discipline.md) | Stop retrying what already failed and ask instead |
 | [`operations`](rules/operations.md) | Reproducible infrastructure work, approval before risky operations |
 | [`windows-shell`](rules/windows-shell.md) | On Windows, give commands for PowerShell 5.1 |
+| [`session-title`](rules/session-title.md) | Rename a session started from an issue or PR link after that issue |
 
 A profile in [`profiles/`](profiles) lists the rules to load, one name per line. Copy
 [`profiles/piruin.txt`](profiles/piruin.txt) to `profiles/<you>.txt`, remove what you do not want,

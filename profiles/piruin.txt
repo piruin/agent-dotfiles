@@ -8,3 +8,4 @@ loop-discipline
 software-design
 operations
 windows-shell
+session-title
