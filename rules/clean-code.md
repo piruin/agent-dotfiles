@@ -46,7 +46,7 @@ Before adding a comment, ask:
 3. Can this logic be extracted into a well-named function?
 4. Can the structure make the intent obvious?
 
-If yes, improve the code instead of adding the comment.
+If the answer to any of these is yes, improve the code instead of adding the comment.
 
 Comments are appropriate when they explain:
 
@@ -132,12 +132,12 @@ Avoid extracting trivial one-line functions unless the extracted name communicat
 
 ## Tests
 
-Apply these when writing, changing, or reviewing tests. Follow the project's test framework and conventions. In reviews, report concrete gaps in the behavior a test should protect; do not ask for tests only for coverage.
+Apply these when writing, changing, or reviewing tests. Follow the project's test framework and conventions. In reviews, report concrete gaps in the behavior a test should protect. Do not ask for tests only for coverage.
 
-- Test observable behavior through the public interface. Do not couple tests to private helpers, call order, or internal structure; a refactor that keeps behavior should not break a test.
+- Test observable behavior through the public interface. Do not couple tests to private helpers, call order, or internal structure. A refactor that keeps behavior should not break a test.
 - Mock only at external boundaries, or when the interaction is itself the contract (for example, exactly one notification sent). Never mock the behavior under test or assert a value configured on such a mock.
 - Derive expected values from requirements or business rules, not by copying production logic. If the rule is unclear, investigate or ask. Label tests that only capture existing behavior before a refactor as characterization tests.
-- One clear scenario per test, named for condition and outcome, such as `test_rejects_order_when_stock_is_insufficient`. Keep Arrange, Act, Assert visible; a little duplication beats heavy test abstraction.
+- Give each test one clear scenario and name it for its condition and outcome, such as `test_rejects_order_when_stock_is_insufficient`. Keep Arrange, Act, Assert visible. A little duplication beats heavy test abstraction.
 - Make assertions specific enough that wrong production behavior would fail them.
 - Control time, randomness, globals, network, and shared state so tests are independent and repeatable.
 - Use plain unit tests for pure logic and the framework's own test facilities for framework-dependent behavior such as persistence, constraints, and permissions. Do not mock the framework's data access or ORM when the behavior under test depends on it.
