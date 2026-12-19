@@ -28,7 +28,9 @@ behind its upstream. The [rules](#rules) shape how the agent plans, writes and t
 readable code, one decision asked at a time, no AI attribution in commits or PRs.
 
 When you ask for it, [`pair-programming`](skills/pair-programming/SKILL.md) brings in the other
-agent (Codex for Claude Code, Claude Code for Codex) as a read-only navigator. It checks the plan,
+agent (Codex for Claude Code, Claude Code for Codex) as a read-only navigator. With only one of
+them installed, a second session of that agent navigates, and `PAIR_PARTNER=claude|codex` forces
+the choice. It checks the plan,
 follows each step through check-ins, asks questions and looks for edge cases. It reviews every
 change before it is committed, fixes after fresh-review or CI included, in one session that keeps
 its context and the bigger picture until the task is done.

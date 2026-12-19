@@ -14,6 +14,7 @@ import { basename, dirname, join, resolve, sep } from 'node:path';
 const USAGE = `usage: node pair.mjs <claude|codex> <topic> <message-file>
        node pair.mjs <claude|codex> close [topic]
        node pair.mjs worktree <topic> [--branch <name>]`;
+const PARTNERS = ['claude', 'codex'];
 
 // Below the driver's 10-minute tool timeout, so this script reports the timeout itself.
 // PAIR_TIMEOUT_SECONDS overrides it, to test the timeout path.
@@ -78,8 +79,9 @@ if (command === 'worktree') {
     process.exit(0);
 }
 
-const partner = command;
-if (!['claude', 'codex'].includes(partner) || (!closing && (!topic || !messageFile))) fail(USAGE);
+if (!PARTNERS.includes(command) || (!closing && (!topic || !messageFile))) fail(USAGE);
+// close starts no partner, so it works even when PAIR_PARTNER is wrong or no CLI is installed.
+const partner = closing ? command : choosePartner(command);
 if (closing && inMainCheckout) {
     const indexFile = topic && join(worktreeIndexDir, topicSlug(topic));
     const indexedPath = indexFile && existsSync(indexFile) ? readFileSync(indexFile, 'utf8') : null;
@@ -100,13 +102,15 @@ const topicFile = join(pairDir, `${partner}.topic`);
 const codexReplyFile = join(pairDir, 'codex-reply.md');
 
 if (closing) {
-    for (const file of [idFile, topicFile, codexReplyFile]) rmSync(file, { force: true });
+    // Both partners' files go, so a PAIR_PARTNER changed since the session opened still closes it.
+    const sessionFiles = PARTNERS.flatMap((name) => [`${name}.id`, `${name}.topic`]);
+    for (const file of [...sessionFiles, 'codex-reply.md']) rmSync(join(pairDir, file), { force: true });
     // A later task with the same topic then gets a worktree of its own instead of this one.
     const indexFile = topic && join(worktreeIndexDir, topicSlug(topic));
     if (indexFile && existsSync(indexFile) && resolve(readFileSync(indexFile, 'utf8')) === worktreeRoot) {
         rmSync(indexFile);
     }
-    console.log(`pair: closed the ${partner} session.`);
+    console.log('pair: closed the partner session.');
     process.exit(0);
 }
 
@@ -127,7 +131,37 @@ assertNoRepositoryPrograms({ env: { ...process.env, GIT_DIR: gitDir, GIT_WORK_TR
 const startedAt = Date.now();
 const reply = partner === 'claude' ? await askClaude(sessionId, prompt) : await askCodex(sessionId, prompt);
 const elapsedSeconds = Math.round((Date.now() - startedAt) / 1000);
+if (!sessionId && partner !== command) {
+    console.log(`pair: the partner is ${partner}, not ${command}: ${partnerReason(command)}.\n`);
+}
 console.log(`${reply.trim()}\n\npair: ${partner} replied in ${Math.floor(elapsedSeconds / 60)}m ${elapsedSeconds % 60}s.`);
+
+// Most people subscribe to only one of the two agents, so the driver's requested partner (the other agent)
+// gives way to PAIR_PARTNER, or to the driver's own agent when the requested one is not installed.
+function choosePartner(requested) {
+    const forced = process.env.PAIR_PARTNER?.trim().toLowerCase();
+    if (forced) {
+        if (!PARTNERS.includes(forced)) fail(`PAIR_PARTNER is "${forced}"; set it to claude or codex.`);
+        return forced;
+    }
+    if (isInstalled(requested)) return requested;
+    const other = PARTNERS.find((name) => name !== requested);
+    if (!isInstalled(other)) fail('neither claude nor codex is on PATH.');
+    return other;
+}
+
+function partnerReason(requested) {
+    return process.env.PAIR_PARTNER ? 'PAIR_PARTNER says so' : `${requested} is not on PATH`;
+}
+
+// Looks only at PATH: where.exe also searches the current folder, where the driver can plant a codex.cmd.
+function isInstalled(name) {
+    const extensions = process.platform === 'win32'
+        ? (process.env.PATHEXT ?? '.EXE;.CMD;.BAT').split(';').filter(Boolean)
+        : [''];
+    const folders = (process.env.PATH ?? '').split(process.platform === 'win32' ? ';' : ':').filter(Boolean);
+    return folders.some((folder) => extensions.some((extension) => existsSync(join(folder, name + extension))));
+}
 
 // Moves the task from the main checkout into a new worktree under .worktrees/, inside the repository
 // so that Codex's sandbox can write there. The worktree is added before anything is stashed, so a
