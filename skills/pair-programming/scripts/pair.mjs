@@ -9,11 +9,12 @@ import {
     existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync,
 } from 'node:fs';
 import { devNull } from 'node:os';
-import { basename, dirname, join, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path';
 
 const USAGE = `usage: node pair.mjs <claude|codex> <topic> <message-file>
        node pair.mjs <claude|codex> close [topic]
        node pair.mjs worktree <topic> [--branch <name>]`;
+const PARTNERS = ['claude', 'codex'];
 
 // Below the driver's 10-minute tool timeout, so this script reports the timeout itself.
 // PAIR_TIMEOUT_SECONDS overrides it, to test the timeout path.
@@ -78,8 +79,7 @@ if (command === 'worktree') {
     process.exit(0);
 }
 
-const partner = command;
-if (!['claude', 'codex'].includes(partner) || (!closing && (!topic || !messageFile))) fail(USAGE);
+if (!PARTNERS.includes(command) || (!closing && (!topic || !messageFile))) fail(USAGE);
 if (closing && inMainCheckout) {
     const indexFile = topic && join(worktreeIndexDir, topicSlug(topic));
     const indexedPath = indexFile && existsSync(indexFile) ? readFileSync(indexFile, 'utf8') : null;
@@ -95,18 +95,22 @@ const worktreeRoot = resolve(inMainCheckout ? indexedWorktree(topic) : git('rev-
 const gitDir = worktreeGitDir(worktreeRoot);
 
 const pairDir = join(gitDir, 'pair');
+// close starts no partner, so it works even when PAIR_PARTNER is wrong or no CLI is installed.
+const partner = closing ? command : choosePartner(command);
 const idFile = join(pairDir, `${partner}.id`);
 const topicFile = join(pairDir, `${partner}.topic`);
 const codexReplyFile = join(pairDir, 'codex-reply.md');
 
 if (closing) {
-    for (const file of [idFile, topicFile, codexReplyFile]) rmSync(file, { force: true });
+    // Both partners' files go, so a PAIR_PARTNER changed since the session opened still closes it.
+    const sessionFiles = PARTNERS.flatMap((name) => [`${name}.id`, `${name}.topic`]);
+    for (const file of [...sessionFiles, 'codex-reply.md']) rmSync(join(pairDir, file), { force: true });
     // A later task with the same topic then gets a worktree of its own instead of this one.
     const indexFile = topic && join(worktreeIndexDir, topicSlug(topic));
     if (indexFile && existsSync(indexFile) && resolve(readFileSync(indexFile, 'utf8')) === worktreeRoot) {
         rmSync(indexFile);
     }
-    console.log(`pair: closed the ${partner} session.`);
+    console.log('pair: closed the partner session.');
     process.exit(0);
 }
 
@@ -124,10 +128,52 @@ const message = readMessage(messageFile);
 mkdirSync(pairDir, { recursive: true });
 const prompt = sessionId ? message : `PAIR: ${topic}\n\n${NAVIGATOR_BRIEF}\n\n${message}`;
 assertNoRepositoryPrograms({ env: { ...process.env, GIT_DIR: gitDir, GIT_WORK_TREE: worktreeRoot } });
+if (!sessionId && partner !== command) {
+    console.log(`pair: the partner is ${partner}, not ${command}: ${partnerReason(command)}.\n`);
+}
 const startedAt = Date.now();
 const reply = partner === 'claude' ? await askClaude(sessionId, prompt) : await askCodex(sessionId, prompt);
 const elapsedSeconds = Math.round((Date.now() - startedAt) / 1000);
 console.log(`${reply.trim()}\n\npair: ${partner} replied in ${Math.floor(elapsedSeconds / 60)}m ${elapsedSeconds % 60}s.`);
+
+// Most people subscribe to only one of the two agents, so the driver's requested partner (the other agent)
+// gives way to PAIR_PARTNER, then to a partner whose session is already open, so that a CLI installed
+// mid-task does not drop the context, and last to the driver's own agent when the requested one is missing.
+function choosePartner(requested) {
+    const forced = forcedPartner();
+    if (forced) {
+        if (!PARTNERS.includes(forced)) fail(`PAIR_PARTNER is "${forced}"; set it to claude or codex.`);
+        return forced;
+    }
+    const openSession = PARTNERS.find((name) => existsSync(join(pairDir, `${name}.id`)));
+    if (openSession) return openSession;
+    if (isInstalled(requested)) return requested;
+    const other = PARTNERS.find((name) => name !== requested);
+    if (!isInstalled(other)) {
+        fail('neither the claude nor the codex CLI is on PATH. The CLI bundled in a desktop app is not; '
+            + 'install the CLI of the agent you subscribe to.');
+    }
+    return other;
+}
+
+function forcedPartner() {
+    return process.env.PAIR_PARTNER?.trim().toLowerCase();
+}
+
+function partnerReason(requested) {
+    return forcedPartner() ? 'PAIR_PARTNER says so' : `${requested} is not on PATH`;
+}
+
+// Looks only at absolute PATH entries: where.exe and a relative entry such as . also search the current
+// folder, where the driver can plant a codex.cmd.
+function isInstalled(name) {
+    const extensions = process.platform === 'win32'
+        ? (process.env.PATHEXT ?? '.EXE;.CMD;.BAT').split(';').filter(Boolean)
+        : [''];
+    const folders = (process.env.PATH ?? '').split(process.platform === 'win32' ? ';' : ':')
+        .filter((folder) => isAbsolute(folder));
+    return folders.some((folder) => extensions.some((extension) => existsSync(join(folder, name + extension))));
+}
 
 // Moves the task from the main checkout into a new worktree under .worktrees/, inside the repository
 // so that Codex's sandbox can write there. The worktree is added before anything is stashed, so a
@@ -392,7 +438,7 @@ function run(command, args, input) {
         // Its own process group on Linux and macOS, so a timeout can stop everything it started.
         detached: !onWindows,
         env: {
-            ...process.env,
+            ...partnerEnvironment(),
             PAIR_ROLE: 'navigator',
             GIT_DIR: gitDir,
             GIT_WORK_TREE: worktreeRoot,
@@ -434,6 +480,17 @@ function run(command, args, input) {
             resolveReply(stdout);
         });
     });
+}
+
+// A Claude Code driver hands its partner its own session's identity and host channels; a Claude partner
+// would then act as part of the driver's session. Sign-in settings such as CLAUDE_CODE_OAUTH_TOKEN stay.
+function partnerEnvironment() {
+    const driverSessionKeys = new Set(['CLAUDECODE', 'CLAUDE_PID', ...[
+        'ENTRYPOINT', 'SESSION_ID', 'HOST_SESSION_ID', 'SESSION_ATTENDED', 'CHILD_SESSION', 'CHILD_NOTES_DIR',
+        'MESSAGING_SOCKET', 'MESSAGING_TOKEN', 'SDK_HAS_HOST_AUTH_REFRESH',
+    ].map((name) => `CLAUDE_CODE_${name}`)]);
+    return Object.fromEntries(Object.entries(process.env)
+        .filter(([key]) => !driverSessionKeys.has(key.toUpperCase())));
 }
 
 // Killing only the direct child would leave the partner running: on Windows the child is the shell.
