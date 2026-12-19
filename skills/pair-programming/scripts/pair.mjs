@@ -13,7 +13,7 @@ import { basename, dirname, join, resolve, sep } from 'node:path';
 
 const USAGE = `usage: node pair.mjs <claude|codex> <topic> <message-file>
        node pair.mjs <claude|codex> close [topic]
-       node pair.mjs worktree <topic>`;
+       node pair.mjs worktree <topic> [--branch <name>]`;
 
 // Below the driver's 10-minute tool timeout, so this script reports the timeout itself.
 // PAIR_TIMEOUT_SECONDS overrides it, to test the timeout path.
@@ -46,7 +46,7 @@ function fail(message) {
 // The topic reaches cmd.exe on Windows, where % expands variables, a trailing \ escapes the quote
 // and a line break ends the command line.
 const cleanTopic = (text) => text?.replace(/[%"\\\x00-\x1f]/g, '').trim();
-const [command, rawTopic, messageFile] = process.argv.slice(2);
+const [command, rawTopic, messageFile, branchArgument] = process.argv.slice(2);
 const closing = rawTopic === 'close';
 const topic = cleanTopic(closing ? messageFile : rawTopic);
 if (process.env.PAIR_ROLE) fail('this session is itself a pair partner and does not call another one.');
@@ -74,7 +74,7 @@ const worktreeIndexDir = join(commonDir, 'pair-worktrees');
 
 if (command === 'worktree') {
     if (!topic) fail(USAGE);
-    moveIntoWorktree();
+    moveIntoWorktree(requestedBranch());
     process.exit(0);
 }
 
@@ -132,9 +132,9 @@ console.log(`${reply.trim()}\n\npair: ${partner} replied in ${Math.floor(elapsed
 // Moves the task from the main checkout into a new worktree under .worktrees/, inside the repository
 // so that Codex's sandbox can write there. The worktree is added before anything is stashed, so a
 // failed add leaves the user's changes where they were.
-function moveIntoWorktree() {
+function moveIntoWorktree(branchName) {
     if (!inMainCheckout) {
-        console.log(`worktree: ${git('rev-parse', '--show-toplevel')}\nalready in a worktree; nothing moved`);
+        reportExistingWorktree(git('rev-parse', '--show-toplevel'), 'already in a worktree; nothing moved', branchName);
         return;
     }
     const changes = execFileSync('git', ['status', '--porcelain'], { encoding: 'utf8' });
@@ -145,7 +145,8 @@ function moveIntoWorktree() {
             fail(`this topic already has the worktree ${existing}, but the main checkout has new uncommitted `
                 + 'changes. Use a new topic to move them into a worktree of their own.');
         }
-        console.log(`worktree: ${existing}\nthis topic already has a worktree; nothing moved`);
+        assertInsideRepository(existing);
+        reportExistingWorktree(existing, 'this topic already has a worktree; nothing moved', branchName);
         return;
     }
     const worktreesDir = join(git('rev-parse', '--show-toplevel'), '.worktrees');
@@ -158,23 +159,29 @@ function moveIntoWorktree() {
         if (error.code !== 'EEXIST') throw error;
     }
 
+    if (branchName && branchExists(branchName)) {
+        fail(`the branch ${branchName} already exists. Pass a new name with --branch.`);
+    }
     const slug = topicSlug(topic);
     let name = slug;
-    for (let n = 2; existsSync(join(worktreesDir, name)) || branchExists(`pair/${name}`); n++) name = `${slug}-${n}`;
+    const nameTaken = () => existsSync(join(worktreesDir, name)) || (!branchName && branchExists(`pair/${name}`));
+    for (let n = 2; nameTaken(); n++) name = `${slug}-${n}`;
     const path = join(worktreesDir, name);
+    const branch = branchName ?? `pair/${name}`;
     // Checked out only after the check: filters configured for the pair branch would run on checkout.
-    git('worktree', 'add', '--no-checkout', path, '-b', `pair/${name}`);
+    git('worktree', 'add', '--no-checkout', path, '-b', branch);
+    // Deletes the branch too, so a retry with the same --branch is not refused for a branch this run made.
+    const removeUnfinishedWorktree = () => {
+        spawnSync('git', ['worktree', 'remove', '--force', path]);
+        spawnSync('git', ['branch', '-D', branch]);
+    };
     // .worktrees could have been swapped for a link between the check above and the add.
     if (!realpathSync(path).startsWith(realpathSync(worktreesDir) + sep)
         || lstatSync(worktreesDir).isSymbolicLink()) {
-        spawnSync('git', ['worktree', 'remove', '--force', path]);
+        removeUnfinishedWorktree();
         fail(`${worktreesDir} changed while the worktree was being created; removed it and stopped.`);
     }
     // Until the reset, the worktree has no index, and a commit there would delete every file.
-    const removeUnfinishedWorktree = () => {
-        spawnSync('git', ['worktree', 'remove', '--force', path]);
-        spawnSync('git', ['branch', '-D', `pair/${name}`]);
-    };
     assertNoRepositoryPrograms({ cwd: path }, removeUnfinishedWorktree);
     // Like worktree add's own checkout, submodules are left out even when submodule.recurse is set.
     const checkout = spawnSync('git', ['-C', path, 'reset', '--hard', '--no-recurse-submodules', '--quiet'],
@@ -185,17 +192,17 @@ function moveIntoWorktree() {
             + checkout.stderr);
     }
 
-    if (changes) moveChanges(path);
+    if (changes) moveChanges(path, branch, removeUnfinishedWorktree);
     // Recorded only once the move worked, so a failed move is not mistaken for a finished one on a re-run.
     mkdirSync(worktreeIndexDir, { recursive: true });
     writeFileSync(indexFile, path);
-    console.log(`worktree: ${path}\nbranch: pair/${name}`);
+    console.log(`worktree: ${path}\nbranch: ${branch}`);
     if (changes) console.log(`moved from the main checkout:\n${changes.trimEnd()}`);
 }
 
 // The stash list is shared by all worktrees, so the move applies the exact stash it created
 // instead of whichever entry is newest.
-function moveChanges(path) {
+function moveChanges(path, branch, removeUnfinishedWorktree) {
     const newestStash = () => spawnSync('git', ['rev-parse', '--quiet', '--verify', 'refs/stash'],
         { encoding: 'utf8' }).stdout.trim();
     const before = newestStash();
@@ -203,17 +210,42 @@ function moveChanges(path) {
         { encoding: 'utf8' });
     const created = newestStash();
     if (stash.status !== 0 || !created || created === before) {
-        fail(`created ${path}, but could not stash the main checkout's changes, so they stay there:\n`
+        removeUnfinishedWorktree();
+        fail(`could not stash the main checkout's changes, so they stay there; removed the new worktree:\n`
             + `${stash.stderr}${stash.stdout}`);
     }
     const apply = spawnSync('git', ['-C', path, 'stash', 'apply', '--index', created], { encoding: 'utf8' });
     if (apply.status !== 0) {
         fail(`created ${path}, but moving the changes into it failed. They are kept in the stash as `
-            + `${created} (git stash list). Remove the half-made worktree with `
-            + `git worktree remove --force "${path}" before trying again:\n${apply.stderr}`);
+            + `${created} (git stash list). Remove the half-made worktree and its branch with `
+            + `git worktree remove --force "${path}" and git branch -D "${branch}" before trying again:\n`
+            + apply.stderr);
     }
     const entry = git('stash', 'list', '--format=%gd %H').split('\n').find((line) => line.endsWith(created));
     if (entry) git('stash', 'drop', entry.split(' ')[0]);
+}
+
+// Some repositories run CI only on branches that match a pattern, such as 16.0-*, so the driver can name the
+// branch instead of taking pair/<topic>.
+function requestedBranch() {
+    if (messageFile === undefined) return null;
+    if (messageFile !== '--branch' || !branchArgument || process.argv.length > 6) fail(USAGE);
+    // check-ref-format expands names such as @{-1}, so a name it changes is not a plain branch name.
+    const check = spawnSync('git', ['check-ref-format', '--branch', branchArgument], { encoding: 'utf8' });
+    if (check.status !== 0 || check.stdout.trim() !== branchArgument || branchArgument.startsWith('refs/')) {
+        fail(`"${branchArgument}" is not a plain branch name.`);
+    }
+    return branchArgument;
+}
+
+// --branch applies only to a new worktree, so an existing one on another branch is reported, not renamed.
+function reportExistingWorktree(path, note, branchName) {
+    const branch = git('-C', path, 'branch', '--show-current') || '(detached HEAD)';
+    if (branchName && branchName !== branch) {
+        fail(`${path} is on the branch ${branch}, so --branch ${branchName} was not applied. `
+            + `Rename it with: git -C "${path}" branch -m "${branchName}"`);
+    }
+    console.log(`worktree: ${path}\nbranch: ${branch}\n${note}`);
 }
 
 // A topic with no ASCII letters or digits, such as Thai, gets a hash so that two such topics differ.

@@ -41,12 +41,20 @@ do not ask. Before the first message:
 1. Run:
 
    ```text
-   node "<skill-dir>/scripts/pair.mjs" worktree "<topic>"
+   node "<skill-dir>/scripts/pair.mjs" worktree "<topic>" [--branch "<name>"]
    ```
 
-   If you are already in a worktree, the command prints the path of that
-   worktree and changes nothing. In the main checkout, the command does these
-   things:
+   The new branch is `pair/<topic>` unless you pass `--branch`. Pass it when
+   the repository expects its own branch names, for example when CI runs only
+   on branches that match `16.0-*`. Look at the CI configuration and at
+   existing branches to choose the name. The script refuses a branch that
+   already exists.
+
+   If you are already in a worktree, or the topic already has one, the
+   command prints the path and branch of that worktree and changes nothing.
+   `--branch` applies only to a new worktree. If an existing worktree is on
+   another branch, the command refuses and prints how to rename the branch.
+   In the main checkout, for a new topic, the command does these things:
 
    - It creates a worktree on a new branch under the `.worktrees/` folder of
      the repository, which git ignores.
@@ -128,8 +136,12 @@ the plan.
    in that session and names the topic or branch of the task, such as "fix
    the review comments on pair/issue-118". Pass that same topic to the
    script, which resumes the partner's session. A new topic would create a
-   new worktree instead. If the instruction names neither a topic nor a
-   branch, ask the user which task it is.
+   new worktree instead. If the instruction names only a branch, run
+   `git worktree list` to find the worktree on that branch. Pass the name of
+   its folder under `.worktrees/` as the topic. If the script then says that
+   the open session is about another topic, use that topic. If the
+   instruction names neither a topic nor a branch, or the script finds no
+   worktree, ask the user which task it is.
 5. **Close** the partner's session when the [task is done](#close).
 
 ## Send a message
@@ -155,9 +167,10 @@ the plan.
    `<topic>` is a short title for the task. Do not put `%`, `"` or `\` in it.
    The first call names the partner's session `PAIR: <topic>`. Codex has no
    name flag, so when the partner is Codex, the script puts that name at the
-   start of the first message, and the name becomes the title of the thread. Later calls resume that session, so
-   keep the same topic. While a session is open, the script refuses a
-   different topic. Close the session first.
+   start of the first message, and the name becomes the title of the
+   thread. Later calls resume that session, so keep the same topic. While a
+   session is open, the script refuses a different topic. Close the session
+   first.
 3. If you wrote the message file in `.worktrees/`, delete it.
 4. Read the reply. Its last line tells how long the partner took. Apply the
    points that you agree with. For each point that you reject, tell the user
