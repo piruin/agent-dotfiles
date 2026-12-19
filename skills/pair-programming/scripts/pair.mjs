@@ -80,8 +80,6 @@ if (command === 'worktree') {
 }
 
 if (!PARTNERS.includes(command) || (!closing && (!topic || !messageFile))) fail(USAGE);
-// close starts no partner, so it works even when PAIR_PARTNER is wrong or no CLI is installed.
-const partner = closing ? command : choosePartner(command);
 if (closing && inMainCheckout) {
     const indexFile = topic && join(worktreeIndexDir, topicSlug(topic));
     const indexedPath = indexFile && existsSync(indexFile) ? readFileSync(indexFile, 'utf8') : null;
@@ -97,6 +95,8 @@ const worktreeRoot = resolve(inMainCheckout ? indexedWorktree(topic) : git('rev-
 const gitDir = worktreeGitDir(worktreeRoot);
 
 const pairDir = join(gitDir, 'pair');
+// close starts no partner, so it works even when PAIR_PARTNER is wrong or no CLI is installed.
+const partner = closing ? command : choosePartner(command);
 const idFile = join(pairDir, `${partner}.id`);
 const topicFile = join(pairDir, `${partner}.topic`);
 const codexReplyFile = join(pairDir, 'codex-reply.md');
@@ -128,30 +128,40 @@ const message = readMessage(messageFile);
 mkdirSync(pairDir, { recursive: true });
 const prompt = sessionId ? message : `PAIR: ${topic}\n\n${NAVIGATOR_BRIEF}\n\n${message}`;
 assertNoRepositoryPrograms({ env: { ...process.env, GIT_DIR: gitDir, GIT_WORK_TREE: worktreeRoot } });
-const startedAt = Date.now();
-const reply = partner === 'claude' ? await askClaude(sessionId, prompt) : await askCodex(sessionId, prompt);
-const elapsedSeconds = Math.round((Date.now() - startedAt) / 1000);
 if (!sessionId && partner !== command) {
     console.log(`pair: the partner is ${partner}, not ${command}: ${partnerReason(command)}.\n`);
 }
+const startedAt = Date.now();
+const reply = partner === 'claude' ? await askClaude(sessionId, prompt) : await askCodex(sessionId, prompt);
+const elapsedSeconds = Math.round((Date.now() - startedAt) / 1000);
 console.log(`${reply.trim()}\n\npair: ${partner} replied in ${Math.floor(elapsedSeconds / 60)}m ${elapsedSeconds % 60}s.`);
 
 // Most people subscribe to only one of the two agents, so the driver's requested partner (the other agent)
-// gives way to PAIR_PARTNER, or to the driver's own agent when the requested one is not installed.
+// gives way to PAIR_PARTNER, then to a partner whose session is already open, so that a CLI installed
+// mid-task does not drop the context, and last to the driver's own agent when the requested one is missing.
 function choosePartner(requested) {
-    const forced = process.env.PAIR_PARTNER?.trim().toLowerCase();
+    const forced = forcedPartner();
     if (forced) {
         if (!PARTNERS.includes(forced)) fail(`PAIR_PARTNER is "${forced}"; set it to claude or codex.`);
         return forced;
     }
+    const openSession = PARTNERS.find((name) => existsSync(join(pairDir, `${name}.id`)));
+    if (openSession) return openSession;
     if (isInstalled(requested)) return requested;
     const other = PARTNERS.find((name) => name !== requested);
-    if (!isInstalled(other)) fail('neither claude nor codex is on PATH.');
+    if (!isInstalled(other)) {
+        fail('neither the claude nor the codex CLI is on PATH. The CLI bundled in a desktop app is not; '
+            + 'install the CLI of the agent you subscribe to.');
+    }
     return other;
 }
 
+function forcedPartner() {
+    return process.env.PAIR_PARTNER?.trim().toLowerCase();
+}
+
 function partnerReason(requested) {
-    return process.env.PAIR_PARTNER ? 'PAIR_PARTNER says so' : `${requested} is not on PATH`;
+    return forcedPartner() ? 'PAIR_PARTNER says so' : `${requested} is not on PATH`;
 }
 
 // Looks only at PATH: where.exe also searches the current folder, where the driver can plant a codex.cmd.
@@ -426,7 +436,7 @@ function run(command, args, input) {
         // Its own process group on Linux and macOS, so a timeout can stop everything it started.
         detached: !onWindows,
         env: {
-            ...process.env,
+            ...partnerEnvironment(),
             PAIR_ROLE: 'navigator',
             GIT_DIR: gitDir,
             GIT_WORK_TREE: worktreeRoot,
@@ -468,6 +478,17 @@ function run(command, args, input) {
             resolveReply(stdout);
         });
     });
+}
+
+// A Claude Code driver hands its partner its own session's identity and host channels; a Claude partner
+// would then act as part of the driver's session. Sign-in settings such as CLAUDE_CODE_OAUTH_TOKEN stay.
+function partnerEnvironment() {
+    const driverSessionKeys = new Set(['CLAUDECODE', 'CLAUDE_PID', ...[
+        'ENTRYPOINT', 'SESSION_ID', 'HOST_SESSION_ID', 'SESSION_ATTENDED', 'CHILD_SESSION', 'CHILD_NOTES_DIR',
+        'MESSAGING_SOCKET', 'MESSAGING_TOKEN', 'SDK_HAS_HOST_AUTH_REFRESH',
+    ].map((name) => `CLAUDE_CODE_${name}`)]);
+    return Object.fromEntries(Object.entries(process.env)
+        .filter(([key]) => !driverSessionKeys.has(key.toUpperCase())));
 }
 
 // Killing only the direct child would leave the partner running: on Windows the child is the shell.

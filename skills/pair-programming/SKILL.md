@@ -20,17 +20,23 @@ different partner:
 
 - If the environment variable `PAIR_PARTNER` is `claude` or `codex`, the
   script uses that partner.
+- Otherwise, if a partner session is already open for the task, the script
+  keeps that partner.
 - Otherwise, if the agent that you passed is not on `PATH`, the script uses
   your own agent. The partner is then a separate session of your agent, with
   none of your context.
 
+The partner needs its CLI on `PATH`. The CLI bundled in a desktop app is not
+on `PATH`, so a user of only the desktop app must install the CLI. If neither
+CLI is found, tell the user that.
+
 The first reply of a session says when the script chose a different partner.
-Tell the user which partner answered. If a partner fails because it has no
-subscription, tell the user to set `PAIR_PARTNER` to the agent that they pay
-for, as a user environment variable, and then to restart the agent or app
-so that it sees the variable. Do not set it yourself. Keep the partner the
-same for the whole task: a different partner starts a new session without
-the earlier context.
+Tell the user which partner answered. If the first message fails because the
+partner is not signed in or has no subscription, pass your own agent as
+`<partner>` for the rest of the task. Then tell the user that setting the
+user environment variable `PAIR_PARTNER` to the agent they pay for, and
+restarting the agent or app, avoids this in later tasks. Do not set it
+yourself.
 
 `$ARGUMENTS` decides what you do:
 
