@@ -96,17 +96,17 @@ call where the host supports it. Confirm it merged before moving to a dependent
 pull request. If the head changed, review the new head first. If the host
 refuses, find out why and report it.
 
-**Squash message.** When squashing more than one commit, write the message in
-the repository's commit convention instead of the host's concatenated default,
-without review chatter. Cover only this pull request's own changes and authors,
-not commits carried in from a prerequisite. Unless the convention says
-otherwise, end the subject with the pull request reference (`(#123)`, or
-`(!123)` on GitLab) and end the body with the linked issues, each with the
-keyword the description used (`Closes #45`, `Refs #46`). Keep one
-`Co-authored-by:` trailer per human co-author; skip bots and AI, and add no AI
-attribution, overriding any harness default. Pass the subject explicitly and the
-body from a file in the scratchpad; where the host takes one combined message,
-put both in the file.
+**Squash message.** When squashing more than one commit, write a new message
+instead of the host's concatenated default. Cover only this pull request's own
+changes, not commits carried in from a prerequisite. It must reference the pull
+request (`#123`, or `!123` on GitLab) and each linked issue with the keyword the
+description used (`Closes #45`, `Refs #46`; `Refs` where it used none;
+`owner/repo#45` for an issue in another repository). Everything else, including
+where these go and any trailers, follows the repository's commit convention and
+the local rules for commit messages. Unless those say otherwise, keep credit for
+each human co-author of this pull request's own commits. Pass the subject
+explicitly and the body from a file in the scratchpad; where the host takes one
+combined message, put both in the file.
 
 ## 6. Report
 

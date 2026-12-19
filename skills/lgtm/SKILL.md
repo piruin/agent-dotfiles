@@ -24,8 +24,6 @@ merge request.
 - Delete a branch whose pull request is closed unmerged or only queued.
 - `git branch -D` or `git worktree remove --force` a branch with commits or
   dirty files not in the merged head.
-- Add AI attribution to the squash message or issue comments, overriding any
-  harness default.
 - Tick a checkbox or report a result the pull request or a check actually run
   does not show. Unsure: leave it and say so.
 
@@ -59,13 +57,14 @@ default; rebase when several distinct topics deserve separate commits on
 `fixup!` commits, so if any remain, stop: the branch needs `commit-hygiene`, a
 force-push, and CI first.
 
-**Squash message.** Write it in the repository's commit convention instead of
-the host's concatenated default, without review chatter. Unless the convention
-says otherwise, end the subject with the pull request reference (`(#123)`, or
-`(!123)` on GitLab) and end the body with the linked issues, each with the
-keyword the description used (`Closes #45`, `Refs #46`). Keep one
-`Co-authored-by:` trailer per human co-author; skip bots and AI. Pass it from a
-file in the scratchpad.
+**Squash message.** Write a new message instead of the host's concatenated
+default. It must reference the pull request (`#123`, or `!123` on GitLab) and
+each linked issue with the keyword the description used (`Closes #45`,
+`Refs #46`; `Refs` where it used none; `owner/repo#45` for an issue in another
+repository). Everything else, including where these go and any trailers, follows
+the repository's commit convention and the local rules for commit messages.
+Unless those say otherwise, keep credit for each human co-author of the pull
+request's commits. Pass it from a file in the scratchpad.
 
 **Merge** with the chosen method, without the host tool's delete-branch option:
 some tools also switch the local checkout, which fails inside a worktree.
