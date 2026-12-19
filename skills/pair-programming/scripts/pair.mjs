@@ -9,7 +9,7 @@ import {
     existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync,
 } from 'node:fs';
 import { devNull } from 'node:os';
-import { basename, dirname, join, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path';
 
 const USAGE = `usage: node pair.mjs <claude|codex> <topic> <message-file>
        node pair.mjs <claude|codex> close [topic]
@@ -164,12 +164,14 @@ function partnerReason(requested) {
     return forcedPartner() ? 'PAIR_PARTNER says so' : `${requested} is not on PATH`;
 }
 
-// Looks only at PATH: where.exe also searches the current folder, where the driver can plant a codex.cmd.
+// Looks only at absolute PATH entries: where.exe and a relative entry such as . also search the current
+// folder, where the driver can plant a codex.cmd.
 function isInstalled(name) {
     const extensions = process.platform === 'win32'
         ? (process.env.PATHEXT ?? '.EXE;.CMD;.BAT').split(';').filter(Boolean)
         : [''];
-    const folders = (process.env.PATH ?? '').split(process.platform === 'win32' ? ';' : ':').filter(Boolean);
+    const folders = (process.env.PATH ?? '').split(process.platform === 'win32' ? ';' : ':')
+        .filter((folder) => isAbsolute(folder));
     return folders.some((folder) => extensions.some((extension) => existsSync(join(folder, name + extension))));
 }
 

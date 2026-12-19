@@ -27,16 +27,24 @@ different partner:
   none of your context.
 
 The partner needs its CLI on `PATH`. The CLI bundled in a desktop app is not
-on `PATH`, so a user of only the desktop app must install the CLI. If neither
-CLI is found, tell the user that.
+on `PATH`, so a user of only the desktop app must install the CLI and sign in
+to it once. If neither CLI is found, tell the user that.
 
 The first reply of a session says when the script chose a different partner.
-Tell the user which partner answered. If the first message fails because the
-partner is not signed in or has no subscription, pass your own agent as
-`<partner>` for the rest of the task. Then tell the user that setting the
-user environment variable `PAIR_PARTNER` to the agent they pay for, and
-restarting the agent or app, avoids this in later tasks. Do not set it
-yourself.
+Tell the user which partner answered.
+
+If the first message fails because the partner is not signed in or has no
+subscription:
+
+- If `PAIR_PARTNER` is set, show the error and tell the user that
+  `PAIR_PARTNER` names an agent that cannot sign in. Stop there.
+- Otherwise, pass your own agent as `<partner>` for the rest of the task. If
+  it works, tell the user that setting the user environment variable
+  `PAIR_PARTNER` to the agent they pay for, and then restarting the agent or
+  app, avoids this in later tasks. If your own agent fails to sign in too,
+  show the error and stop.
+
+Do not set `PAIR_PARTNER` yourself.
 
 `$ARGUMENTS` decides what you do:
 
