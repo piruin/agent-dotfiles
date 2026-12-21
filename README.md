@@ -130,6 +130,7 @@ Each file in [`rules/`](rules) is a standalone instruction in plain Markdown.
 | [`operations`](rules/operations.md) | Reproducible infrastructure work, approval before risky operations |
 | [`windows-shell`](rules/windows-shell.md) | On Windows, give commands for PowerShell 5.1 |
 | [`session-title`](rules/session-title.md) | Rename a session started from an issue or PR link after that issue |
+| [`technical-writing`](rules/technical-writing.md) | Use the `asd-ste100` skill on text the reader must understand or follow, not on text that persuades |
 
 A profile in [`profiles/`](profiles) lists the rules to load, one name per line. Copy
 [`profiles/piruin.txt`](profiles/piruin.txt) to `profiles/<you>.txt`, remove what you do not want,
@@ -183,6 +184,7 @@ Skills I use without changes are not copied here. Install them from the original
 | --- | --- | --- |
 | [unclecatvn/agent-skills](https://github.com/unclecatvn/agent-skills) | `odoo-16` to `odoo-19`, `odoo-workflow`, `odoo-commit` | `npx skills add unclecatvn/agent-skills --skill 'odoo-*' -a claude-code -a codex -g` |
 | [thananon/9arm-skills](https://github.com/thananon/9arm-skills) | `scrutinize` | `npx skills add thananon/9arm-skills --skill scrutinize -a claude-code -a codex -g` |
+| [danyuchn/asd-ste100-skill](https://github.com/danyuchn/asd-ste100-skill) | `asd-ste100`, used by the `technical-writing` rule | `npx skills add danyuchn/asd-ste100-skill -a claude-code -a codex -g` |
 | [upstash/context7](https://github.com/upstash/context7) | `find-docs`, plus a documentation-lookup rule | `npx ctx7 setup --cli --claude --codex` |
 
 <details>
