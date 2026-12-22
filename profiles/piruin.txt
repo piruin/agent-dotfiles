@@ -10,3 +10,4 @@ operations
 windows-shell
 session-title
 technical-writing
+acceptance-criteria
