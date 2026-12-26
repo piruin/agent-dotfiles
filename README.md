@@ -158,7 +158,7 @@ The `git-guards` plugin:
 | Hook | When | What it does |
 | --- | --- | --- |
 | [`session-start-sync.sh`](plugins/git-guards/scripts/session-start-sync.sh) | Session start | Fetches and rebases the current branch when it is behind its upstream; never blocks the session, and skips a pair-programming partner |
-| [`pre-push-check.sh`](plugins/git-guards/scripts/pre-push-check.sh) | Before `git push` | Runs the repository's pre-commit hooks on the files the push adds; blocks on failure |
+| [`pre-push-check.sh`](plugins/git-guards/scripts/pre-push-check.sh) | Before `git push` | Runs the repository's pre-commit hooks on the files the push adds; blocks on failure, or when the repository has a pre-commit config but `pre-commit` is not on `PATH` |
 | [`pre-push-review-check.sh`](plugins/git-guards/scripts/pre-push-review-check.sh) | Before `git push` | Blocks until HEAD has been reviewed with the bundled `fresh-review` skill; skips a HEAD that is already on a remote, and does not check other branches named in the push |
 
 Requirements: `sh` and `git` on `PATH` (Git for Windows provides both), and `pre-commit` for the

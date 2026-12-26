@@ -17,7 +17,13 @@ json_string() { # stdin -> JSON string body: escape backslashes and quotes, newl
   sed 's/\\/\\\\/g; s/"/\\"/g' | awk 'NR > 1 { printf "\\n" } { printf "%s", $0 }'
 }
 
-# $1 hook, $2 expected (checks:<repo dir>|blocks|separate|passes), $3 command, $4 optional cwd
+path_without_pre_commit() {
+  printf '%s' "$PATH" | tr ':' '\n' | while IFS= read -r dir; do
+    [ -e "$dir/pre-commit" ] || [ -e "$dir/pre-commit.exe" ] || printf '%s:' "$dir"
+  done | sed 's/:$//'
+}
+
+# $1 hook, $2 expected (checks:<repo dir>|blocks|separate|uninstalled|passes), $3 command, $4 optional cwd
 expect() {
   command_json=$(printf '%s' "$3" | json_string)
   cwd_json=
@@ -30,6 +36,7 @@ expect() {
     checks:*) case $output in *"HEAD ($(git -C "${2#checks:}" rev-parse HEAD))"*) ok=1 ;; *) ok= ;; esac ;;
     blocks) case $code$output in 2*"cannot resolve the directory"*) ok=1 ;; *) ok= ;; esac ;;
     separate) case $code$output in 2*"as a separate command"*) ok=1 ;; *) ok= ;; esac ;;
+    uninstalled) case $code$output in 2*"pre-commit is not on PATH"*) ok=1 ;; *) ok= ;; esac ;;
     passes) [ "$code" = 0 ] && ok=1 || ok= ;;
   esac
   [ -n "$ok" ] && return
@@ -64,6 +71,14 @@ expect pre-push-review-check.sh passes "$push origin x"
 expect pre-push-review-check.sh passes "cdk deploy && $push"
 expect pre-push-check.sh passes "$push origin x"
 expect pre-push-check.sh passes "cd $plain && $push"
+
+original_path=$PATH
+PATH=$(path_without_pre_commit)
+expect pre-push-check.sh passes "cd $plain && $push"
+touch "$plain/.pre-commit-config.yaml"
+expect pre-push-check.sh uninstalled "cd $plain && $push"
+rm "$plain/.pre-commit-config.yaml"
+PATH=$original_path
 
 expect pre-push-review-check.sh passes "cd $plain && gh pr create"
 reviewed="$plain/.git/reviewed/$(git -C "$plain" rev-parse HEAD)"

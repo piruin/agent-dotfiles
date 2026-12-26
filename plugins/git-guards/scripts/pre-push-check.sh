@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # PreToolUse hook for `git push`: runs the repository's pre-commit hooks on the files changed
-# since the remote's default branch, and blocks the push (exit 2) if any fails. Does nothing
-# in a repository without .pre-commit-config.yaml or on a machine without pre-commit.
+# since the remote's default branch, and blocks the push (exit 2) if any fails or if
+# pre-commit is not installed. Does nothing in a repository without .pre-commit-config.yaml.
 input=$(cat)
 
 # The settings `if` filter still runs this hook for commands it cannot split into subcommands
@@ -13,7 +13,11 @@ printf '%s' "$input" | grep -Eq 'git[[:space:]]+push' || exit 0
 root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
 cd "$root" || exit 0
 [ -f .pre-commit-config.yaml ] || exit 0
-command -v pre-commit >/dev/null 2>&1 || exit 0
+if ! command -v pre-commit >/dev/null 2>&1; then
+  echo "git-guards: $root has .pre-commit-config.yaml but pre-commit is not on PATH, so the" \
+    "push cannot be checked. Install it (pip install pre-commit), then push again." >&2
+  exit 2
+fi
 
 base=$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null || echo origin/main)
 git rev-parse --verify --quiet "$base" >/dev/null || exit 0
