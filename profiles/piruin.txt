@@ -11,3 +11,4 @@ windows-shell
 session-title
 technical-writing
 acceptance-criteria
+work-notes

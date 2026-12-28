@@ -132,6 +132,7 @@ Each file in [`rules/`](rules) is a standalone instruction in plain Markdown.
 | [`session-title`](rules/session-title.md) | Rename a session started from an issue or PR link after that issue |
 | [`technical-writing`](rules/technical-writing.md) | Use the `asd-ste100` skill on text the reader must understand or follow, not on text that persuades |
 | [`acceptance-criteria`](rules/acceptance-criteria.md) | Write acceptance criteria as goals; replace a prescribed solution that is worse, impossible or too costly with one that meets the same goal, and give the reason |
+| [`work-notes`](rules/work-notes.md) | Keep TODOs, unfinished work and work history out of documents for other readers; put them in the issue, PR or worklog |
 
 A profile in [`profiles/`](profiles) lists the rules to load, one name per line. Copy
 [`profiles/piruin.txt`](profiles/piruin.txt) to `profiles/<you>.txt`, remove what you do not want,
