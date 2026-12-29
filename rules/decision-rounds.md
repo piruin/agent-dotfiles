@@ -35,15 +35,25 @@ as one long message. Ask them one at a time. (The threshold is the number above;
 - Show the decisions in one table.
 - Point out any consequence of an answer that I may not have expected.
 - List the fixes you will make without asking.
-- Then carry on with the work. Ask again only for an action listed under "Always ask first".
+- Then continue the work. Ask again only when an action needs my approval, such as the
+  actions under "Always ask first" below.
 
 ## Always ask first
 
-These need my explicit approval every time, even after earlier answers or when the work seems
-to call for them:
+Get my explicit approval before you do these actions:
 
 - Commits and pushes.
 - Destructive commands and deleting data.
+
+These count as approval, for the current task only:
+
+- A request from me that names the action. It covers only the work that I named and the fixes that a
+  review or a check of that work requires. Approval to commit is not approval to push.
+- A skill that I invoke, for the actions that the skill tells you to do. An action that the skill
+  only mentions is not approved.
+
+My answer to a different decision is not approval. A task that seems to need the action is not
+approval.
 
 ## Where the question tool is unavailable
 
