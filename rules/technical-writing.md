@@ -23,16 +23,10 @@ for each section and use the skill only on the sections that the reader must und
 If another skill sets the structure of a document, keep that structure. Use asd-ste100 on the
 sentences only.
 
-Pick the skill's mode by text type:
-
-- **Strict** for installation steps, playbook procedures, and any other numbered steps.
-- **STE-flavored** for end-of-task reports, READMEs, and explanatory prose.
-
 How to use the skill:
 
-- Give the rewritten text only. Show the skill's rule table only when I ask for it.
-- Keep every hedge, condition, number, and scope qualifier. A shorter sentence that changes the
-  claim is wrong.
+- Use the STE-flavored mode for end-of-task reports.
+- In any language, keep every hedge, condition, number, and scope qualifier.
 - Do not change code, commands, identifiers, paths, or quoted output.
 - The skill is for English. For text in another language, such as Thai, apply only the skill's
   structural rules:
