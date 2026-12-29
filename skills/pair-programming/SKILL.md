@@ -1,6 +1,6 @@
 ---
 name: pair-programming
-description: Pair with the other coding agent - Claude Code pairs with Codex, and Codex pairs with Claude Code. You keep writing the code. The partner is a read-only navigator in the same worktree. By default, the partner checks your plan, follows each step through check-ins, asks questions, looks for edge cases, and reviews every change before you commit it, including fixes after review or CI. One partner session keeps its context for the whole task. Use only when the user asks - /pair-programming, /pair-programming <task or instruction>, or /pair-programming close.
+description: Pair with another coding agent - Claude Code pairs with Codex, and Codex pairs with Claude Code, or with a second session of itself when only one of them is installed. You keep writing the code. The partner is a read-only navigator in the same worktree. By default, the partner checks your plan, follows each step through check-ins, asks questions, looks for edge cases, and reviews every change before you commit it, including fixes after review or CI. One partner session keeps its context for the whole task. Use only when the user asks - /pair-programming, /pair-programming <task or instruction>, or /pair-programming close.
 argument-hint: "[task or instruction] | close"
 disable-model-invocation: true
 allowed-tools: Bash(node "${CLAUDE_SKILL_DIR}/scripts/pair.mjs" *) PowerShell(node "${CLAUDE_SKILL_DIR}/scripts/pair.mjs" *)
@@ -8,11 +8,43 @@ allowed-tools: Bash(node "${CLAUDE_SKILL_DIR}/scripts/pair.mjs" *) PowerShell(no
 
 # Pair programming
 
-You are the driver: you write the code. The partner is the other agent. It is
-a navigator that reads this worktree but never changes it:
+You are the driver: you write the code. The partner is another agent. It is
+a navigator that reads this worktree but never changes it. Always pass the
+other agent as `<partner>`:
 
-- In Claude Code, the partner is `codex`.
-- In Codex, the partner is `claude`.
+- In Claude Code, pass `codex`.
+- In Codex, pass `claude`.
+
+Many people subscribe to only one of the two, so the script may choose a
+different partner:
+
+- If the environment variable `PAIR_PARTNER` is `claude` or `codex`, the
+  script uses that partner.
+- Otherwise, if a partner session is already open for the task, the script
+  keeps that partner.
+- Otherwise, if the agent that you passed is not on `PATH`, the script uses
+  your own agent. The partner is then a separate session of your agent, with
+  none of your context.
+
+The partner needs its CLI on `PATH`. The CLI bundled in a desktop app is not
+on `PATH`, so a user of only the desktop app must install the CLI and sign in
+to it once. If neither CLI is found, tell the user that.
+
+The first reply of a session says when the script chose a different partner.
+Tell the user which partner answered.
+
+If the first message fails because the partner is not signed in or has no
+subscription:
+
+- If `PAIR_PARTNER` is set, show the error and tell the user that
+  `PAIR_PARTNER` names an agent that cannot sign in. Stop there.
+- Otherwise, pass your own agent as `<partner>` for the rest of the task. If
+  it works, tell the user that setting the user environment variable
+  `PAIR_PARTNER` to the agent they pay for, and then restarting the agent or
+  app, avoids this in later tasks. If your own agent fails to sign in too,
+  show the error and stop.
+
+Do not set `PAIR_PARTNER` yourself.
 
 `$ARGUMENTS` decides what you do:
 

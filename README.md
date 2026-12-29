@@ -28,10 +28,12 @@ behind its upstream. The [rules](#rules) shape how the agent plans, writes and t
 readable code, one decision asked at a time, no AI attribution in commits or PRs.
 
 When you ask for it, [`pair-programming`](skills/pair-programming/SKILL.md) brings in the other
-agent (Codex for Claude Code, Claude Code for Codex) as a read-only navigator. It checks the plan,
-follows each step through check-ins, asks questions and looks for edge cases. It reviews every
-change before it is committed, fixes after fresh-review or CI included, in one session that keeps
-its context and the bigger picture until the task is done.
+agent (Codex for Claude Code, Claude Code for Codex) as a read-only navigator. With only one of
+the two CLIs installed, a second session of that agent navigates, and `PAIR_PARTNER=claude|codex`
+forces the choice. The navigator checks the plan, follows each step through check-ins, asks
+questions and looks for edge cases. It reviews every change before it is committed, fixes after
+fresh-review or CI included, in one session that keeps its context and the bigger picture until
+the task is done.
 
 Before pushing, [`commit-hygiene`](skills/commit-hygiene/SKILL.md) folds same-topic commits
 together, and a hook runs the repository's pre-commit checks on what the push adds. `git push` is
@@ -99,7 +101,8 @@ npx skills add piruin/agent-dotfiles --skill lgtm -a claude-code -a codex -g
 npx skills add piruin/agent-dotfiles --skill '*' -a claude-code -a codex -g
 ```
 
-`pair-programming` needs both agents installed and signed in, and `node` on `PATH`. The work
+`pair-programming` needs the CLI of at least one of the two agents on `PATH` and signed in (the
+CLI bundled in a desktop app does not count), and `node` on `PATH`. The work
 happens in a git worktree, which the skill creates when it starts in the main checkout: the
 partner reads the same worktree, and a worktree keeps its session apart from other work.
 `/pair-programming` on its own has the partner check the plan, review the work after each step and
