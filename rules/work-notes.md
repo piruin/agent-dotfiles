@@ -22,10 +22,6 @@ guides, specifications, and reports.
 3. If neither exists, put them in your end-of-task report. Do not create an issue or a new file
    only for these notes unless the user asks.
 
-> History is different. If the document is under version control, the commits already record what
-changed, so do not repeat that history in the document. Write history there only when the reader
-needs it, for example a behavior change that affects an upgrade.
-
 Always tell the user about unfinished work in your end-of-task report, wherever you put the note.
 If a missing part makes the document wrong or unusable, tell the user before they send it.
 
@@ -34,6 +30,7 @@ If a missing part makes the document wrong or unusable, tell the user before the
 - A limit that affects the reader. State it as a fact about the current state, not as a reminder.
 - Plans, status, or history, when that is the purpose of the document. Examples are a roadmap, a
   worklog, a changelog, a decision record, an issue, and a PR.
+- History that the reader needs, for example a behavior change that affects an upgrade.
 - Notes that other people wrote. Do not remove them unless the user asks. You can point them out.
 
 Example, in an installation guide:
